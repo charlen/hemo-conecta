@@ -58,3 +58,22 @@ Solicitação de ajuste de UI para mobile: botões full width em pilha vertical 
 - Desktop mantém linha com justify-between
 - Build e lint validados sem erros
 - CHANGELOG.md e AI_USAGE.md atualizados conforme governança
+
+---
+
+## Fase 4 - Triagem completa, domínio puro e testes e2e
+
+**O que foi pedido**
+Implementar os itens do Titan Tasks (org Usabilidade): #850 corrigir peso de 50 kg rejeitado; #852 mover regras de `src/mocks` para um módulo de domínio puro com testes de cada regra e limite; #851 completar a árvore de triagem conforme critérios do Ministério da Saúde, de forma conservadora e com fonte por regra; #853 tela de interrupção temporária (com data de retorno) ou definitiva; #854 remover código herdado do conecta-senior; #855 testes e2e Playwright com capturas para galeria. Fora de escopo: backend, LGPD e envio do cadastro (816/857).
+
+**Como foi pedido**
+Instrução detalhada por item, com regras mínimas (idade 16–69 com aviso para 16–17 e 61+ só se já doou, primeira doação, intervalo 60/90 dias, janelas separadas com data de retorno, perguntas só para Feminino, impedimentos do mesmo dia, impedimentos definitivos em uma pergunta cuidadosa, malária), formato das capturas (`e2e/shots/<desktop|mobile>/NN-nome.png` + `.title`), branch `feature/triagem-completa`, commits referenciando os itens, sem push nem merge.
+
+**O que foi entregue**
+- `src/domain/eligibility/` (types, questions, evaluator, dates) com 21 perguntas condicionais, fonte por regra e 62 testes vitest
+- ScreeningPage reescrita sobre o domínio; organismos `ScreeningQuestion` e `ScreeningInterruption`; aviso não bloqueante 16–17 anos também no ResultPage
+- Correção do limite de 50 kg (inclusivo)
+- Remoção de 9 páginas, organismos/moléculas/átomos/templates órfãos, `mocks/data.ts`, `services/mockApi.ts`, `mocks/eligibility.ts` e `utils/math`
+- Playwright 1.65.1 (desktop 1440x900 e iPhone 13), 5 cenários x 2 projetos, 12 capturas por projeto, script `npm run e2e:shots` via Docker
+- FLOW.md com árvore completa, fontes, "A confirmar com o hemocentro" e gancho de lembrete por WhatsApp; AGENTS.md e CHANGELOG.md atualizados
+- Lint, testes unitários, build (com `tsc --noEmit`) e e2e validados sem erros
