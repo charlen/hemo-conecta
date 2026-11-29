@@ -26,7 +26,7 @@ A triagem do Hemo Conecta é uma **pré-triagem informativa**. A triagem clínic
   - `permanent`: encerra sem cadastro, com convite (#935).
 - `interrupts(outcome)` só é verdadeiro para `temporary` e `permanent`.
 - `evaluateScreening` acumula os adiamentos em `deferrals` e devolve `availableFrom` = **a data mais distante** (`latestDate`). Se algum adiamento não tem data (gestação), não há `availableFrom` e vale `availabilityNote`.
-- O estado (`FlowContext`) guarda `deferrals`, `availableFrom` e `availabilityNote`; ao confirmar, `buildRegistration` (`src/utils/registration.ts`) monta o payload com `availableFrom` (ou `availabilityNote`).
+- O estado (`FlowContext`) guarda `deferrals`, `availableFrom` e `availabilityNote`; ao confirmar, `buildDonorPayload` (`src/services/donorApi.ts`) monta o corpo do `POST /api/v1/donors` (ver "Envio do cadastro").
 - Dicas do dia da doação em `src/domain/eligibility/donationDay.ts` (`DONATION_DAY_TIPS`, com fonte).
 - Perguntas condicionais (`appliesTo`) aparecem a menos que uma resposta anterior as descarte.
 - `invitation` (opcional) substitui o convite padrão da tela de interrupção (ex.: 61+ sem doação anterior).
@@ -87,11 +87,55 @@ Um homem que doa pela primeira vez responde 9 perguntas; uma mulher que já doou
 
 ## Cadastro
 Elegíveis e adiados chegam ao cadastro (avisos não bloqueantes aparecem acima das dicas):
-- Coletar: Nome completo
-- Coletar: CEP ou Bairro/Cidade
-- Coletar: Telefone com DDD para WhatsApp
+- Nome completo, CEP ou Bairro/Cidade e Telefone com DDD (WhatsApp), com rótulos visíveis
+- **Autorização de contato (Titan #816)**, obrigatória e desmarcada por padrão: "Autorizo o hemocentro a entrar em contato comigo pelo WhatsApp sobre doação de sangue. Posso cancelar quando quiser." Versão do texto: `CONSENT_TEXT_VERSION = "2026-11-29-v1"` (mudou o texto ou o "Como usamos seus dados"? crie uma nova versão)
+- **Como usamos seus dados**: o que guardamos (nome, telefone, local, a partir de quando pode doar e resumo da triagem: sexo, idade, se já doou e os prazos de espera), para quê (convite para doar pelo WhatsApp), como cancelar (responder SAIR no WhatsApp ou a página `#/sair`) e que respostas sobre condições definitivas não são enviadas nem guardadas
+- Campo honeypot `website` escondido (fora da tela, `aria-hidden`, `tabIndex -1`, `autocomplete=off`)
+- "Confirmar cadastro" fica desabilitado até nome, local, telefone e autorização; durante o envio mostra "Enviando cadastro…" e não aceita um segundo clique
 
-Consentimento LGPD e envio do cadastro estão fora deste escopo (Titan 816/857).
+### Envio do cadastro (Titan #857)
+`POST /api/v1/donors` (relativo; `VITE_API_BASE` só em desenvolvimento). Exemplo com dados fictícios:
+
+```json
+{
+  "name": "Maria da Silva",
+  "phone": "(41) 99999-0000",
+  "location": "Centro, Curitiba",
+  "available_from": "2027-03-10",
+  "triage": {
+    "sex": "Feminino",
+    "age": 34,
+    "donated_before": true,
+    "deferrals": [
+      { "reason_code": "lastDonationDate", "until": "2027-01-30" },
+      { "reason_code": "tattooDate", "until": "2027-03-10" },
+      { "reason_code": "malariaTravel", "until": "2026-12-31" }
+    ]
+  },
+  "consent": { "whatsapp_contact": true, "text_version": "2026-11-29-v1", "accepted_at": "2026-12-01T13:00:00.000Z" },
+  "website": ""
+}
+```
+
+- `reason_code` = id da pergunta que gerou o prazo; `until` = data a partir da qual pode doar (`AAAA-MM-DD`). Gestação: `{ "reason_code": "pregnant" }` sem `until`, `availability_note` no lugar de `available_from`
+- **Nunca enviados**: a resposta de `permanentCondition` (filtrada mesmo se aparecer), peso, datas brutas das respostas e avisos
+- `accepted_at` = momento do envio (ISO, relógio do aparelho)
+
+| Resposta | O que a pessoa vê |
+|---|---|
+| `201` / `200` | Tela "Cadastro recebido!": o hemocentro vai chamar pelo WhatsApp no número informado (e "a partir de <data>" quando houver), "O que acontece agora", dicas do dia da doação e convite para compartilhar/indicar |
+| `422` | Mensagem do servidor embaixo de cada campo (`name`→Nome, `phone`→Telefone, `location`→Local, `consent.*`→autorização), campo em vermelho com `aria-invalid`, foco no primeiro; aviso geral "Confira os campos destacados em vermelho." Erros de `triage.*`/datas: "Algumas respostas da triagem não puderam ser enviadas. Volte, confira as respostas e tente de novo." |
+| `429` | "Muitas tentativas seguidas. Tente de novo em instantes." |
+| rede, `5xx`, `400`/`403`/`413` | "Não conseguimos enviar agora. Verifique sua internet e tente de novo em alguns instantes." |
+
+### Não quero mais receber mensagens (`#/sair`)
+Rota por hash, sem dependência nova. Telefone com DDD → `POST /api/v1/donors/opt-out`. Com `2xx` mostra sempre a mesma confirmação neutra ("Se este número estiver cadastrado, o hemocentro não vai mais enviar mensagens para ele pelo WhatsApp."), que não revela se o número existe; `429`, `5xx` e rede pedem para tentar de novo (a revogação não pode se perder em silêncio). Link no "Como usamos seus dados" (nova aba) e na tela de sucesso.
+
+### Backend e proxy
+- O backend (`hemo-conecta-backend`, `http://192.168.0.15:8052`) é **privado** (só LAN). O navegador fala só com a origem da landing: o nginx da imagem encaminha `/api/` para `HEMO_API_UPSTREAM` (padrão `http://192.168.0.15:8052`, definido ao subir o contêiner; `scheme://host:porta`, sem caminho)
+- Encaminha `Host`, `X-Forwarded-For` e `CF-Connecting-IP` (o do Cloudflare; sem ele, o IP de quem chegou ao nginx, para o rate limit por IP do backend), repassa `Origin` sem mexer, `Cache-Control: no-store` em toda resposta de `/api/` (inclusive 502), corpo até 16 KB, timeouts 5 s (conexão) e 15 s (envio/leitura)
+- **`ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing**: o backend recusa (403) POST com `Origin` fora da lista, mesmo vindo pelo proxy. Hoje: `https://hemo-conecta.zoryuz.com,http://192.168.0.15:8051`. Um novo domínio exige atualizar essa variável no backend
+- `CF-Connecting-IP` pode ser forjado por quem acessa a porta 8051 direto (sem Cloudflare); só afeta o rate limit, como documentado no backend
 
 ## Mensagens de interrupção
 Quem não pode doar recebe um convite para ajudar de outro jeito, não um beco sem saída. Título da página: **"Você ainda pode salvar vidas"** (subtítulo "Obrigado por responder com sinceridade").
@@ -102,7 +146,7 @@ Quem não pode doar recebe um convite para ajudar de outro jeito, não um beco s
 - Ações: "Corrigir resposta" (volta à pergunta) e "Voltar ao início".
 
 ## Gancho futuro: lembrete por WhatsApp
-O `availableFrom` do cadastro é o gancho para o hemocentro chamar a pessoa (ou um lembrete por WhatsApp) na data certa. Não implementado: depende de backend, consentimento LGPD e envio do cadastro.
+O `available_from` enviado ao backend é o gancho para o hemocentro chamar a pessoa (ou um lembrete por WhatsApp) na data certa. O envio e o consentimento já existem (Titan #857, #816); o lembrete em si depende do sistema do hemocentro.
 
 ## A confirmar com o hemocentro
 - **Idade 60 x 61**: usamos "a partir de 61 anos, só quem já doou" (orientação MS). Confirmar se o corte é 60 ou 61 e se "já doou" significa qualquer doação anterior ou doação antes dos 60.

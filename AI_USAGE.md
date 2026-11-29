@@ -113,3 +113,21 @@ Instrução por item com o modelo de domínio sugerido (`eligible | deferred | p
 - Decisões: menor de 16 e menos de 50 kg continuam como pausa sem cadastro com convite (sem data possível; LGPD para menores de 16); gestação cadastra sem data
 - FLOW.md (nova árvore, desfechos, decisões, dicas, pontos a confirmar), AGENTS.md e CHANGELOG.md atualizados
 - Lint, 89 testes unitários, build e 22 testes e2e (11 cenários x 2 projetos, 18 capturas por projeto) sem erros
+
+---
+
+## Fase 7 - Envio do cadastro e consentimento LGPD
+
+**O que foi pedido**
+Ligar a landing ao novo `hemo-conecta-backend` (já publicado, só LAN): #857 envio do cadastro e #816 consentimento para contato pelo WhatsApp. Proxy de mesma origem `/api/` no nginx (upstream configurável na subida, backend privado, `CF-Connecting-IP`, `X-Forwarded-For`, `no-store`, 16 KB, timeouts) com verificação no `check:nginx`; cliente tipado com o contrato exato do backend e tratamento de 201/200, 422, 429 e rede/5xx; checkbox de autorização obrigatório com versão do texto, "Como usamos seus dados" e honeypot; tela de sucesso no lugar do `alert()`; página para deixar de receber mensagens; e2e com API simulada e conferência visual das capturas; documentação.
+
+**Como foi pedido**
+Instrução por item com o contrato do backend a ler no código dele (README, validação e handlers), textos do consentimento, versão sugerida, regras (nunca enviar a condição definitiva, campos desconhecidos dão 400, ALLOWED_ORIGINS), cenários e2e obrigatórios e validações finais; branch `feat/envio-cadastro`, commits com "Titan #857"/"Titan #816", sem push/merge/publicação. Durante o trabalho o coordenador informou a origem pública (`https://hemo-conecta.zoryuz.com`) já incluída no `ALLOWED_ORIGINS` do backend.
+
+**O que foi entregue**
+- nginx como template envsubst com proxy `/api/` → `HEMO_API_UPSTREAM` (padrão `http://192.168.0.15:8052`); `check:nginx` estendido com upstream de teste descartável (cabeçalhos encaminhados, `no-store`, 413 acima de 16 KB), upstream fora do ar (502 `no-store`) e upstream padrão renderizado
+- `src/services/donorApi.ts` (payload exato, erros mapeados para os campos, opt-out) com 20 testes; `src/utils/registration.ts` removido
+- Formulário com rótulos visíveis, autorização obrigatória (`2026-11-29-v1`), "Como usamos seus dados", honeypot, envio sem duplo clique; tela "Cadastro recebido!" com convite; página `#/sair`
+- Decisões: `CF-Connecting-IP` cai para o IP de quem chegou ao nginx quando ausente (rate limit por pessoa também na LAN); `accepted_at` = momento do envio; opt-out só confirma com 2xx; 400/403/413 tratados como "tente de novo"; "Voltar ao site" no `#/sair` mantém o estado do fluxo
+- Capturas conferidas: formulário com autorização, sucesso com data, erros inline (mobile), saída (formulário e confirmação); o aviso de erro dizia "abaixo" estando embaixo dos campos e foi corrigido para "em vermelho"
+- Lint, 106 testes unitários, build, `check:nginx` e 32 testes e2e (16 cenários x 2 projetos, 25 capturas por projeto) sem erros

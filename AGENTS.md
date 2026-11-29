@@ -18,9 +18,9 @@ Ver `PRINCIPLES.md` para modo de trabalho, qualidade e governança.
 src/
   components/
     atoms/        Button, Container
-    molecules/    ButtonRow
-    organisms/    ScreeningQuestion, ScreeningInterruption
-    templates/    HeroPageTemplate, StepTemplate
+    molecules/    ButtonRow, ShareLinks (wa.me), TextField (rótulo + erro inline), DataUseNotice ("Como usamos seus dados")
+    organisms/    ScreeningQuestion, ScreeningInterruption, RegistrationSuccess
+    templates/    HeroPageTemplate, StepTemplate (step/total opcionais: sem contador/barra fora da jornada)
   contexts/      FlowContext (respostas tipadas + avisos + dados de contato)
   domain/
     eligibility/ regras puras de elegibilidade (sem React)
@@ -30,17 +30,19 @@ src/
       donationDay.ts DONATION_DAY_TIPS: dicas "No dia da doação" com fonte
       dates.ts       datas ISO puras, latestDate e formatação pt-BR
       *.test.ts      testes vitest de cada regra e limite
-  hooks/         useFlow
-  utils/         share.ts (links wa.me e mensagens de convite), registration.ts (payload do cadastro com availableFrom) + testes
-  pages/         WelcomePage, ScreeningPage, ResultPage
+  hooks/         useFlow, useHashRoute (rota por hash, OPT_OUT_HASH = '#/sair')
+  services/      donorApi.ts: buildDonorPayload, registerDonor, optOut, CONSENT_TEXT(_VERSION), mapeamento de erros + testes
+  utils/         share.ts (links wa.me e mensagens de convite) + testes
+  pages/         WelcomePage, ScreeningPage, ResultPage (cadastro + envio + sucesso), OptOutPage (#/sair)
+  vite-env.d.ts  tipos de import.meta.env (VITE_API_BASE)
   styles/        tokens.css
   index.css      Tailwind entry
   App.tsx
   main.tsx
 nginx/
-  default.conf     nginx da imagem: index.html/fallback SPA no-cache, /assets/ imutável (porta 80)
+  default.conf     template nginx (envsubst na subida): index.html/fallback SPA no-cache, /assets/ imutável, proxy /api/ → ${HEMO_API_UPSTREAM} no-store (porta 80)
 scripts/
-  check-nginx-headers.sh  builda a imagem, sobe contêiner descartável e confere Cache-Control
+  check-nginx-headers.sh  builda a imagem, sobe contêineres descartáveis (upstream de teste) e confere Cache-Control e o proxy /api/
 e2e/
   triagem.spec.ts  Playwright (desktop 1440x900 e iPhone 13)
   shots/           capturas geradas (ignoradas no git): <desktop|mobile>/NN-nome.png + NN-nome.png.title
@@ -53,11 +55,11 @@ e2e/
 - `npm test`          → testes unitários (vitest, apenas `src/`)
 - `npm run e2e`       → Playwright local (requer navegadores instalados)
 - `npm run e2e:shots` → Playwright na imagem Docker `mcr.microsoft.com/playwright:v1.65.1-noble`, gera `e2e/shots/` (substitui `node_modules` do host; rode `npm ci` depois)
-- `npm run check:nginx` → builda a imagem de produção e confere os cabeçalhos Cache-Control com curl
+- `npm run check:nginx` → builda a imagem de produção e confere com curl os cabeçalhos Cache-Control e o proxy `/api/` (Host, CF-Connecting-IP, X-Forwarded-For, no-store, 16 KB, 502 sem upstream)
 
 ## Fluxo de trabalho
 - Fluxo guiado por `FlowContext` e `useFlow` para admissão de doadores
-- Jornada: `WelcomePage` → `ScreeningPage` → `ResultPage`
+- Jornada: `WelcomePage` → `ScreeningPage` → `ResultPage`; `#/sair` → `OptOutPage` (estado do fluxo mantido)
 - `WelcomePage` landing de captação com layout duas colunas
 - A landing **cadastra** para o hemocentro chamar depois; não é o dia da doação. Triagem com uma pergunta por tela, sem perguntas sobre condições do dia (sono, álcool, gripe, dentista): elas são dicas "No dia da doação" no cadastro (Titan #936)
 - **Regras de elegibilidade vivem em `src/domain/eligibility/`** (puras e testadas); a UI não contém regras. Árvore completa e fontes em `FLOW.md`
@@ -66,7 +68,11 @@ e2e/
 - **Regra de interrupção**: só `temporary` (menor de 16, menos de 50 kg) e `permanent` (70+, 61+ sem doação anterior, condição definitiva) encerram sem cadastro, com convite para ajudar
 - **Perguntas sim/não**: opções descritivas ("Sim, já doei" / "Não, nunca doei"); "Sim" nunca pode ser a resposta ruim por causa de uma negação na pergunta (Titan #937)
 - Avisos não bloqueantes (ex.: 16–17 anos) aparecem na pergunta e no `ResultPage`
-- **Coleta de dados para elegíveis e adiados**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD; o estado/payload guarda `availableFrom`
+- **Coleta de dados para elegíveis e adiados**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD, autorização de contato pelo WhatsApp obrigatória e desmarcada (Titan #816) e honeypot `website`
+- **Envio (Titan #857)**: só por `src/services/donorApi.ts`, URL relativa `/api/v1/...` (proxy nginx; backend privado). O payload segue exatamente o contrato do backend (campos desconhecidos dão 400): nunca enviar `permanentCondition`, peso ou datas brutas. Mudou o texto de consentimento ou "Como usamos seus dados"? Nova `CONSENT_TEXT_VERSION`
+- Erros da API: 422 inline por campo, 429 e falhas de rede/5xx com mensagem amigável (`MESSAGES`); nunca `alert()`
+- `ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing (hoje `https://hemo-conecta.zoryuz.com` e `http://192.168.0.15:8051`)
+- e2e nunca chamam o backend real: `page.route('**/api/v1/donors', ...)`
 - Páginas seguem `HeroPageTemplate` com layout fluido duas colunas
 - Cores: usar valores explícitos (`#2563eb`, `border-[#2563eb]`); a classe `primary` do `tailwind.config.js` não é gerada pelo Tailwind 4. Nunca usar `style` inline para cor de botão (anula as variantes `disabled:`/`hover:`)
 - Estados visuais precisam ser inequívocos: opção selecionada com borda 3px `#2563eb`, fundo `#dbeafe`, negrito e check; botões desabilitados cinza com `cursor-not-allowed`
