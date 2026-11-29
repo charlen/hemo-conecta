@@ -1,12 +1,10 @@
 import { createContext, ReactNode, useState } from 'react'
+import type { Answers } from '../domain/eligibility'
 
 export type TriagemState = {
-  sexo?: 'Masculino' | 'Feminino'
-  idade?: number
-  peso?: number
-  ultimaDoacaoDias?: number
-  janela12Meses?: boolean
-  janela15Dias?: boolean
+  answers: Answers
+  /** Non-blocking notices collected during screening (e.g. guardian authorization). */
+  notices: string[]
   nome?: string
   cepCidade?: string
   telefone?: string
@@ -24,12 +22,8 @@ export type FlowContextType = {
 const FlowContext = createContext<FlowContextType | undefined>(undefined)
 
 const initialState: TriagemState = {
-  sexo: undefined,
-  idade: undefined,
-  peso: undefined,
-  ultimaDoacaoDias: undefined,
-  janela12Meses: undefined,
-  janela15Dias: undefined,
+  answers: {},
+  notices: [],
   nome: undefined,
   cepCidade: undefined,
   telefone: undefined
@@ -55,4 +49,3 @@ export function FlowProvider({ children }: { children: ReactNode }) {
 }
 
 export { FlowContext }
-

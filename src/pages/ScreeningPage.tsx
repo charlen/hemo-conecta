@@ -1,122 +1,159 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFlow } from '../hooks/useFlow'
 import { HeroPageTemplate } from '../components/templates/HeroPageTemplate'
 import { Button } from '../components/atoms/Button'
 import { ButtonRow } from '../components/molecules/ButtonRow'
-import { perguntasTriagem, mensagensInterrupcao, RespostasTriagem, SexoBiologico } from '../mocks/eligibility'
+import { ScreeningQuestion } from '../components/organisms/ScreeningQuestion'
+import { ScreeningInterruption } from '../components/organisms/ScreeningInterruption'
+import {
+  applicableQuestions,
+  evaluateAnswer,
+  evaluateScreening,
+  getQuestion,
+  nextQuestion,
+  previousQuestion,
+  questions,
+  toIsoDate,
+  validateInput,
+  type Answers,
+  type Evaluation,
+  type Question,
+  type QuestionId
+} from '../domain/eligibility'
+
+/** Converts the stored answer into the draft shown by the input. */
+function toDraft(question: Question, answers: Answers): unknown {
+  const value = answers[question.id]
+  if (value === undefined) return undefined
+  return question.type === 'number' ? String(value).replace('.', ',') : value
+}
+
+/** Converts the draft into the typed answer value. */
+function fromDraft(question: Question, draft: unknown): unknown {
+  if (question.type === 'number') {
+    if (typeof draft !== 'string' || draft.trim() === '') return undefined
+    return Number(draft.trim().replace(',', '.'))
+  }
+  return draft
+}
 
 export function ScreeningPage() {
-  const { state, updateTriagem, nextStep, prevStep } = useFlow()
-  const [idx, setIdx] = useState(0)
-  const [respostas, setRespostas] = useState<Record<string, unknown>>({})
-  const [inelegivel, setInelegivel] = useState<string | null>(null)
-  const [selected, setSelected] = useState<unknown>(undefined)
+  const { state, updateTriagem, prevStep, nextStep, goToStep } = useFlow()
+  const [today] = useState(() => toIsoDate(new Date()))
+  const [answers, setAnswers] = useState<Answers>(state.answers)
+  const [currentId, setCurrentId] = useState<QuestionId>(questions[0].id)
+  const [draft, setDraft] = useState<unknown>(() => toDraft(questions[0], state.answers))
+  const [error, setError] = useState<string | null>(null)
+  const [interruption, setInterruption] = useState<Evaluation | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const firstRender = useRef(true)
 
-  const pergunta = perguntasTriagem[idx]
-  const totalPerguntas = perguntasTriagem.length
+  const question = getQuestion(currentId)
+  const applicable = applicableQuestions(answers)
+  const position = applicable.findIndex((q) => q.id === currentId) + 1
 
   useEffect(() => {
-    setSelected(respostas[pergunta.id])
-  }, [idx, pergunta.id, respostas])
-
-  useEffect(() => {
-    if (idx > 0) {
-      const prev = perguntasTriagem[idx - 1]
-      const valor = respostas[prev.id]
-      const ctx = { ...respostas, sexo: (respostas.sexo as SexoBiologico | undefined) || state.sexo } as unknown as RespostasTriagem
-      if (prev.validar) {
-        const res = prev.validar(valor, ctx)
-        if (!res.valido) {
-          setInelegivel(res.motivo || mensagensInterrupcao[prev.id as keyof typeof mensagensInterrupcao])
-        }
-      }
+    if (firstRender.current) {
+      firstRender.current = false
+      return
     }
-  }, [idx, respostas, state.sexo])
+    if (!interruption) headingRef.current?.focus()
+  }, [currentId, interruption])
 
-  if (inelegivel) {
+  const goTo = (target: Question, from: Answers) => {
+    setCurrentId(target.id)
+    setDraft(toDraft(target, from))
+    setError(null)
+  }
+
+  // Live, non-blocking notice for the current draft (e.g. guardian authorization at 16–17).
+  const draftValue = fromDraft(question, draft)
+  const liveNotice =
+    validateInput(question, draftValue, today) === null
+      ? evaluateAnswer(currentId, { ...answers, [currentId]: draftValue }, today).notice
+      : undefined
+
+  const handleContinue = () => {
+    const value = fromDraft(question, draft)
+    const validation = validateInput(question, value, today)
+    if (validation) {
+      setError(validation)
+      return
+    }
+    const updated = { ...answers, [currentId]: value } as Answers
+    setAnswers(updated)
+    const evaluation = evaluateAnswer(currentId, updated, today)
+    if (evaluation.outcome !== 'eligible') {
+      setInterruption(evaluation)
+      return
+    }
+    const next = nextQuestion(currentId, updated)
+    if (next) {
+      goTo(next, updated)
+      return
+    }
+    updateTriagem({ answers: updated, notices: evaluateScreening(updated, today).notices })
+    nextStep()
+  }
+
+  const handleBack = () => {
+    const previous = previousQuestion(currentId, answers)
+    if (previous) goTo(previous, answers)
+    else prevStep()
+  }
+
+  const handleRestart = () => {
+    updateTriagem({ answers: {}, notices: [] })
+    goToStep(0)
+  }
+
+  if (interruption) {
     return (
-      <HeroPageTemplate step={2} total={3} title="Triagem interrompida" subtitle="Avaliação de elegibilidade">
-        <div className="space-y-6">
-          <p className="text-xl text-slate-800">Você não está elegível no momento.</p>
-          <p className="text-lg text-slate-700">{inelegivel}</p>
-          <p className="text-lg text-slate-700">O impedimento é temporário e focado na sua segurança. Quando as condições mudarem, você poderá retornar à triagem.</p>
-          <ButtonRow>
-            <Button variant="secondary" onClick={prevStep}>Voltar</Button>
-          </ButtonRow>
-        </div>
+      <HeroPageTemplate step={2} total={3} title="Triagem interrompida" subtitle="Obrigado por responder com sinceridade">
+        <ScreeningInterruption
+          evaluation={interruption}
+          onReview={() => {
+            setInterruption(null)
+            setError(null)
+          }}
+          onRestart={handleRestart}
+        />
       </HeroPageTemplate>
     )
   }
 
-  const handleBack = () => {
-    if (idx > 0) {
-      setIdx(i => i - 1)
-    } else {
-      prevStep()
-    }
-  }
-
-  const handleContinuar = () => {
-    if (selected === undefined || selected === '') {
-      return
-    }
-    const novo = { ...respostas, [pergunta.id]: selected }
-    setRespostas(novo)
-    const ctx = { ...novo, sexo: (novo.sexo as SexoBiologico | undefined) || state.sexo } as unknown as RespostasTriagem
-    if (pergunta.validar) {
-      const res = pergunta.validar(selected, ctx)
-      if (!res.valido) {
-        setInelegivel(res.motivo || mensagensInterrupcao[pergunta.id as keyof typeof mensagensInterrupcao])
-        return
-      }
-    }
-    const map: Record<string, keyof typeof state> = {
-      sexo: 'sexo',
-      idade: 'idade',
-      peso: 'peso',
-      ultimaDoacao: 'ultimaDoacaoDias',
-      janela12Meses: 'janela12Meses',
-      janela15Dias: 'janela15Dias'
-    }
-    if (map[pergunta.id]) {
-      updateTriagem({ [map[pergunta.id]]: selected as never })
-    }
-    if (idx + 1 < perguntasTriagem.length) {
-      setIdx(i => i + 1)
-    } else {
-      nextStep()
-    }
-  }
-
   return (
     <HeroPageTemplate step={2} total={3} title="Triagem" subtitle="Responda com calma, uma pergunta por vez">
-      <div className="space-y-8 h-full flex flex-col">
-        <p className="text-slate-600 text-xl">Pergunta {idx + 1} de {totalPerguntas}</p>
-        <h3 className="text-2xl font-bold">{pergunta.texto}</h3>
-        {pergunta.tipo === 'radio' && pergunta.opcoes && (
-          <div className="grid grid-cols-2 gap-4">
-            {pergunta.opcoes.map(op => (
-              <button key={op} type="button" onClick={()=>setSelected(op)} className={`min-h-[72px] rounded-2xl border-2 ${selected===op?'border-primary':'border-slate-300'} hover:border-primary text-xl font-semibold`}>
-                {op}
-              </button>
-            ))}
-          </div>
-        )}
-        {pergunta.tipo === 'number' && (
-          <input type="number" value={selected ?? ''} onChange={e=>setSelected(Number(e.target.value))} className="w-full p-4 text-xl border-2 rounded-2xl" />
-        )}
-        {pergunta.tipo === 'boolean' && (
-          <div className="grid grid-cols-2 gap-4">
-            <button type="button" onClick={()=>setSelected(true)} className={`min-h-[72px] rounded-2xl border-2 ${selected===true?'border-primary':'border-slate-300'} hover:border-primary text-xl font-semibold`}>Sim</button>
-            <button type="button" onClick={()=>setSelected(false)} className={`min-h-[72px] rounded-2xl border-2 ${selected===false?'border-primary':'border-slate-300'} hover:border-primary text-xl font-semibold`}>Não</button>
-          </div>
-        )}
-        <ButtonRow>
-          <Button variant="secondary" onClick={handleBack}>Voltar</Button>
-          <Button variant="primary" onClick={handleContinuar} disabled={selected === undefined || selected === ''}>Continuar</Button>
-        </ButtonRow>
+      <div className="space-y-8 h-full flex flex-col flex-1">
+        <p className="text-slate-600 text-xl">
+          Pergunta {position} de {applicable.length}
+        </p>
+        <form
+          noValidate
+          className="space-y-8 flex flex-col flex-1"
+          onSubmit={(e) => {
+            e.preventDefault()
+            handleContinue()
+          }}
+        >
+          <ScreeningQuestion
+            ref={headingRef}
+            question={question}
+            value={draft}
+            onChange={(value) => {
+              setDraft(value)
+              setError(null)
+            }}
+            error={error}
+            notice={liveNotice}
+            today={today}
+          />
+          <ButtonRow>
+            <Button type="button" variant="secondary" onClick={handleBack}>Voltar</Button>
+            <Button type="submit" variant="primary" disabled={draft === undefined || draft === ''}>Continuar</Button>
+          </ButtonRow>
+        </form>
       </div>
     </HeroPageTemplate>
   )
 }
-

@@ -17,42 +17,49 @@ Ver `PRINCIPLES.md` para modo de trabalho, qualidade e governança.
 ```
 src/
   components/
-    atoms/        Button, Input, Textarea, Label, Container, Heading, Pill, Text
-    molecules/    ButtonRow, Card, ChipButton, ChipGroup, FormField, StepHeader
-    organisms/    EligibilityForm, ScreeningStep, WelcomeSection
-    templates/    PageTemplate, StepTemplate, HeroStepTemplate, HeroPageTemplate
-  contexts/      FlowContext
+    atoms/        Button, Container
+    molecules/    ButtonRow
+    organisms/    ScreeningQuestion, ScreeningInterruption
+    templates/    HeroPageTemplate, StepTemplate
+  contexts/      FlowContext (respostas tipadas + avisos + dados de contato)
+  domain/
+    eligibility/ regras puras de elegibilidade (sem React)
+      types.ts       Answers, Question, Evaluation { outcome, reason, returnDate?, notice? }
+      questions.ts   perguntas, condições (appliesTo) e regras com fonte
+      evaluator.ts   evaluateAnswer, evaluateScreening, navegação, validateInput
+      dates.ts       datas ISO puras e formatação pt-BR
+      *.test.ts      testes vitest de cada regra e limite
   hooks/         useFlow
-  mocks/         eligibility.ts
-  pages/         WelcomePage, EligibilityPage, ScreeningPage, ResultPage
-  services/      mockApi.ts
+  pages/         WelcomePage, ScreeningPage, ResultPage
   styles/        tokens.css
   index.css      Tailwind entry
   App.tsx
   main.tsx
+e2e/
+  triagem.spec.ts  Playwright (desktop 1440x900 e iPhone 13)
+  shots/           capturas geradas (ignoradas no git): <desktop|mobile>/NN-nome.png + NN-nome.png.title
 ```
 
 ## Scripts
-- `npm run dev`   → Vite dev server
-- `npm run build` → produção
-- `npm run lint`  → ESLint
+- `npm run dev`       → Vite dev server
+- `npm run build`     → `tsc --noEmit` + build de produção
+- `npm run lint`      → ESLint
+- `npm test`          → testes unitários (vitest, apenas `src/`)
+- `npm run e2e`       → Playwright local (requer navegadores instalados)
+- `npm run e2e:shots` → Playwright na imagem Docker `mcr.microsoft.com/playwright:v1.65.1-noble`, gera `e2e/shots/`
 
 ## Fluxo de trabalho
 - Fluxo guiado por `FlowContext` e `useFlow` para admissão de doadores
 - Jornada: `WelcomePage` → `ScreeningPage` → `ResultPage`
 - `WelcomePage` landing de captação com layout duas colunas
-- Triagem em funil de descarte rápido, uma pergunta por vez, com interrupção imediata em caso de inelegibilidade
-- **Filtro inicial biológico**: sexo biológico define intervalo regulatório de doação
-- **Ordem de triagem**:
-  1. Idade entre 16 e 69 anos
-  2. Peso > 50 kg
-  3. Intervalo da última doação condicional por sexo: Feminino < 90 dias inelegível, Masculino < 60 dias inelegível
-  4. Janela de 12 meses: tatuagem, piercing, cirurgia grande ou transfusão recente
-  5. Janela de 15 dias: sintomas de gripe, febre ou Covid-19
-- **Regra de interrupção**: resposta inelegível em qualquer etapa interrompe fluxo imediatamente com explicação empática e pedagógica, sem prosseguir
+- Triagem em funil de descarte rápido, uma pergunta por tela, com interrupção imediata em caso de inelegibilidade
+- **Regras de elegibilidade vivem em `src/domain/eligibility/`** (puras e testadas); a UI não contém regras. Árvore completa e fontes em `FLOW.md`
+- Cada regra tem comentário/campo `source` com a fonte (Portaria de Consolidação MS nº 5/2017 Anexo IV, orientação MS, ANVISA); pontos incertos vão para "A confirmar com o hemocentro" em `FLOW.md`, nunca números inventados
+- **Regra de interrupção**: resposta inelegível interrompe o fluxo com explicação empática, indicando impedimento temporário (com data de retorno em pt-BR quando possível) ou definitivo
+- Avisos não bloqueantes (ex.: 16–17 anos) aparecem na pergunta e no `ResultPage`
 - **Coleta de dados apenas após aprovação total**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD
-- Páginas seguem `StepTemplate` ou `HeroStepTemplate` com layout fluido duas colunas
-- Formulários de admissão com validação acessível para todos os doadores
+- Páginas seguem `HeroPageTemplate` com layout fluido duas colunas
+- Cores: usar valores explícitos (`#2563eb`, `border-[#2563eb]`); a classe `primary` do `tailwind.config.js` não é gerada pelo Tailwind 4
 
 ## Governança de artefatos
 - Após cada pedido/entrega, atualizar `AGENTS.md`, `CHANGELOG.md` e `AI_USAGE.md`
@@ -60,5 +67,5 @@ src/
 - `CHANGELOG.md` deve registrar alterações em [Unreleased] e versões concluídas
 - `AI_USAGE.md` deve registrar: o que foi pedido, como foi pedido e o que foi entregue
 - Código em inglês, textos de UI em português
-- Validação obrigatória: `npm run build` e `npm run lint` sem erros
+- Validação obrigatória: `npm run lint`, `npm test`, `npm run build` e `npm run e2e:shots` sem erros
 
