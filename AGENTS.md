@@ -24,13 +24,14 @@ src/
   contexts/      FlowContext (respostas tipadas + avisos + dados de contato)
   domain/
     eligibility/ regras puras de elegibilidade (sem React)
-      types.ts       Answers, Question, Evaluation { outcome, reason, returnDate?, notice? }
-      questions.ts   perguntas, condições (appliesTo) e regras com fonte
-      evaluator.ts   evaluateAnswer, evaluateScreening, navegação, validateInput
-      dates.ts       datas ISO puras e formatação pt-BR
+      types.ts       Answers, Question, Evaluation { outcome: eligible|deferred|temporary|permanent, title?, availableFrom?, availabilityNote?, notice?, invitation? }, Deferral
+      questions.ts   17 perguntas, condições (appliesTo) e regras com fonte
+      evaluator.ts   evaluateAnswer, evaluateScreening (acumula deferrals), interrupts, summarizeDeferrals, navegação, validateInput
+      donationDay.ts DONATION_DAY_TIPS: dicas "No dia da doação" com fonte
+      dates.ts       datas ISO puras, latestDate e formatação pt-BR
       *.test.ts      testes vitest de cada regra e limite
   hooks/         useFlow
-  utils/         share.ts (links wa.me e mensagens de convite) + teste
+  utils/         share.ts (links wa.me e mensagens de convite), registration.ts (payload do cadastro com availableFrom) + testes
   pages/         WelcomePage, ScreeningPage, ResultPage
   styles/        tokens.css
   index.css      Tailwind entry
@@ -58,12 +59,14 @@ e2e/
 - Fluxo guiado por `FlowContext` e `useFlow` para admissão de doadores
 - Jornada: `WelcomePage` → `ScreeningPage` → `ResultPage`
 - `WelcomePage` landing de captação com layout duas colunas
-- Triagem em funil de descarte rápido, uma pergunta por tela, com interrupção imediata em caso de inelegibilidade
+- A landing **cadastra** para o hemocentro chamar depois; não é o dia da doação. Triagem com uma pergunta por tela, sem perguntas sobre condições do dia (sono, álcool, gripe, dentista): elas são dicas "No dia da doação" no cadastro (Titan #936)
 - **Regras de elegibilidade vivem em `src/domain/eligibility/`** (puras e testadas); a UI não contém regras. Árvore completa e fontes em `FLOW.md`
 - Cada regra tem comentário/campo `source` com a fonte (Portaria de Consolidação MS nº 5/2017 Anexo IV, orientação MS, ANVISA); pontos incertos vão para "A confirmar com o hemocentro" em `FLOW.md`, nunca números inventados
-- **Regra de interrupção**: resposta inelegível interrompe o fluxo com explicação empática, indicando impedimento temporário (com data de retorno em pt-BR quando possível) ou definitivo
+- **Regra de adiamento**: impedimento temporário com data (`deferred`) não interrompe; os prazos se acumulam e o cadastro mostra "Disponível para doar a partir de <data>" (a mais distante); gestação cadastra sem data
+- **Regra de interrupção**: só `temporary` (menor de 16, menos de 50 kg) e `permanent` (70+, 61+ sem doação anterior, condição definitiva) encerram sem cadastro, com convite para ajudar
+- **Perguntas sim/não**: opções descritivas ("Sim, já doei" / "Não, nunca doei"); "Sim" nunca pode ser a resposta ruim por causa de uma negação na pergunta (Titan #937)
 - Avisos não bloqueantes (ex.: 16–17 anos) aparecem na pergunta e no `ResultPage`
-- **Coleta de dados apenas após aprovação total**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD
+- **Coleta de dados para elegíveis e adiados**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD; o estado/payload guarda `availableFrom`
 - Páginas seguem `HeroPageTemplate` com layout fluido duas colunas
 - Cores: usar valores explícitos (`#2563eb`, `border-[#2563eb]`); a classe `primary` do `tailwind.config.js` não é gerada pelo Tailwind 4. Nunca usar `style` inline para cor de botão (anula as variantes `disabled:`/`hover:`)
 - Estados visuais precisam ser inequívocos: opção selecionada com borda 3px `#2563eb`, fundo `#dbeafe`, negrito e check; botões desabilitados cinza com `cursor-not-allowed`
