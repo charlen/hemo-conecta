@@ -482,7 +482,7 @@ test.describe('Envio do cadastro (API simulada)', () => {
 
     // 422 on blood_type: inline error on the field, focus on the group.
     await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
-    await expect(page.getByTestId('form-error')).toHaveText('Confira os campos destacados em vermelho.')
+    await expect(page.getByTestId('form-error')).toHaveText('Alguns dados precisam de correção: veja a mensagem embaixo de cada campo destacado em vermelho.')
     await expect(group).toHaveAccessibleDescription(/Tipo sanguíneo inválido/)
     await expect(group).toBeFocused()
     expect(requests[0].blood_type).toBe('AB+')
@@ -519,9 +519,10 @@ test.describe('Envio do cadastro (API simulada)', () => {
         phone: 'telefone brasileiro inválido: informe DDD + número (10 ou 11 dígitos)'
       }
     })
-    await page.getByLabel('Nome completo').fill('Al')
+    // Values that pass the client checks (Titan #948) but the (mocked) server refuses.
+    await page.getByLabel('Nome completo').fill('Ana')
     await page.getByLabel('CEP ou Bairro/Cidade').fill('Centro, Curitiba')
-    await page.getByLabel('Telefone com DDD').fill('1234')
+    await page.getByLabel('Telefone com DDD').fill('(41) 1234-5678')
     await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
     await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
 
@@ -531,7 +532,7 @@ test.describe('Envio do cadastro (API simulada)', () => {
     await expect(nome).toHaveAccessibleDescription('Deve ter entre 3 e 120 caracteres')
     await expect(telefone).toHaveAccessibleDescription(/Telefone brasileiro inválido/)
     await expect(page.getByLabel('CEP ou Bairro/Cidade')).not.toHaveAttribute('aria-invalid', 'true')
-    await expect(page.getByTestId('form-error')).toHaveText('Confira os campos destacados em vermelho.')
+    await expect(page.getByTestId('form-error')).toHaveText('Alguns dados precisam de correção: veja a mensagem embaixo de cada campo destacado em vermelho.')
     await expect(nome).toBeFocused()
     await shot(page, testInfo, '22-erros-no-formulario', 'Erros do servidor (422) mostrados ao lado de cada campo')
 
@@ -546,7 +547,7 @@ test.describe('Envio do cadastro (API simulada)', () => {
     await fillContact(page)
     await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
     await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
-    await expect(page.getByRole('alert')).toHaveText('Muitas tentativas seguidas. Tente de novo em instantes.')
+    await expect(page.getByRole('alert')).toHaveText(/^Muitas tentativas seguidas em pouco tempo. Aguarde um minuto/)
     await expect(page.getByRole('button', { name: 'Confirmar cadastro' })).toBeEnabled()
     await shot(page, testInfo, '23-muitas-tentativas', 'Limite de tentativas (429): mensagem amigável para tentar em instantes')
   })

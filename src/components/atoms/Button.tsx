@@ -1,4 +1,4 @@
-import { ButtonHTMLAttributes } from 'react'
+import { ButtonHTMLAttributes, forwardRef } from 'react'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary'
@@ -19,6 +19,21 @@ const variants = {
     'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-slate-100'
 } as const
 
-export function Button({ variant = 'secondary', className = '', ...props }: ButtonProps) {
-  return <button className={`${base} ${variants[variant]} ${className}`} {...props} />
-}
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'secondary', className = '', ...props }, ref) {
+  return <button ref={ref} className={`${base} ${variants[variant]} ${className}`} {...props} />
+})
+
+/** Text-style button for secondary actions ("Recomeçar"), same focus ring as the rest. */
+export const LinkButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function LinkButton(
+  { className = '', type = 'button', ...props },
+  ref
+) {
+  return (
+    <button
+      ref={ref}
+      type={type}
+      className={`inline-flex items-center min-h-[44px] px-1 text-lg font-semibold text-[#1d4ed8] underline underline-offset-4 hover:text-[#1e3a8a] rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2 ${className}`}
+      {...props}
+    />
+  )
+})

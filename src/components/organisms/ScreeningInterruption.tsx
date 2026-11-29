@@ -45,7 +45,7 @@ export function ScreeningInterruption({ evaluation, onReview, onRestart }: Scree
         <h2 ref={headingRef} tabIndex={-1} className="text-2xl md:text-3xl font-bold text-slate-900 leading-snug focus:outline-none">
           {temporary ? 'Sua doação só precisa esperar um pouco' : 'Sua vontade de ajudar já faz diferença'}
         </h2>
-        <p className="text-xl text-slate-800 leading-relaxed" data-testid="reason">
+        <p className="text-xl text-slate-800 leading-relaxed" data-testid="reason" data-tour="interruption-reason">
           {evaluation.reason}
         </p>
 
@@ -53,7 +53,7 @@ export function ScreeningInterruption({ evaluation, onReview, onRestart }: Scree
           <p className="text-xl text-slate-700 leading-relaxed">Quando puder, volte e faça a triagem de novo: vamos adorar ver você.</p>
         )}
 
-        <section aria-labelledby="help-title" className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-6 space-y-5">
+        <section aria-labelledby="help-title" data-tour="interruption-help" className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-6 space-y-5">
           <h3 id="help-title" className="text-xl md:text-2xl font-bold text-slate-900">
             {temporary ? 'Enquanto isso, você pode ajudar' : 'Você pode ajudar de outro jeito'}
           </h3>
@@ -63,10 +63,12 @@ export function ScreeningInterruption({ evaluation, onReview, onRestart }: Scree
           <ShareLinks />
         </section>
       </div>
-      <ButtonRow>
-        <Button variant="secondary" onClick={onReview}>Corrigir resposta</Button>
-        <Button variant="primary" onClick={onRestart}>Voltar ao início</Button>
-      </ButtonRow>
+      <div data-tour="interruption-actions" className="mt-auto">
+        <ButtonRow>
+          <Button variant="secondary" onClick={onReview}>Corrigir resposta</Button>
+          <Button variant="primary" onClick={onRestart}>Voltar ao início</Button>
+        </ButtonRow>
+      </div>
     </div>
   )
 }

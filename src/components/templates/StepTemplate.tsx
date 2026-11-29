@@ -19,7 +19,7 @@ export function StepTemplate({ step, total, title, stepProgress, children }: Ste
   const progress = inJourney ? Math.round(Math.min(100, Math.max(0, (done / total) * 100))) : 0
   return (
     <div className="flex flex-col gap-10">
-      <div>
+      <div data-tour={inJourney ? 'progress' : undefined}>
         {inJourney && <p className="text-slate-600 text-xl md:text-2xl leading-relaxed mb-4">Passo {step} de {total}</p>}
         <h1 className="text-3xl md:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900">{title}</h1>
         {inJourney && (

@@ -130,11 +130,12 @@ const FIELD_MAP: Record<string, FormField> = {
   'consent.accepted_at': 'consent'
 }
 
+/** Each message says what happened and what to do (Nielsen heuristic 9, Titan #948). */
 export const MESSAGES = {
-  rateLimited: 'Muitas tentativas seguidas. Tente de novo em instantes.',
-  unavailable: 'Não conseguimos enviar agora. Verifique sua internet e tente de novo em alguns instantes.',
-  triage: 'Algumas respostas da triagem não puderam ser enviadas. Volte, confira as respostas e tente de novo.',
-  fields: 'Confira os campos destacados em vermelho.'
+  rateLimited: 'Muitas tentativas seguidas em pouco tempo. Aguarde um minuto e tente de novo: o que você digitou continua aqui.',
+  unavailable: 'Não conseguimos enviar agora: a conexão falhou ou o serviço está fora do ar. O que você digitou continua aqui; verifique a internet e tente de novo em alguns instantes.',
+  triage: 'Algumas respostas da triagem não puderam ser enviadas. Abra "Suas respostas da triagem", confira e use "Alterar" se precisar; depois tente de novo.',
+  fields: 'Alguns dados precisam de correção: veja a mensagem embaixo de cada campo destacado em vermelho.'
 } as const
 
 export type ApiFailure =

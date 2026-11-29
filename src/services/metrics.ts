@@ -8,6 +8,7 @@
  */
 
 import { API_BASE } from './donorApi'
+import { isPresentationActive } from '../presentation/session'
 
 /** Funnel steps. `triage_question` carries the question number in `step`. */
 export const METRIC_EVENTS = [
@@ -65,7 +66,7 @@ function defaultTransport(): Transport {
 /**
  * Counts one funnel event. Prefers `navigator.sendBeacon` (survives page unload, does not
  * block the UI), falls back to `fetch` with `keepalive` and `credentials: 'omit'`.
- * Never throws and never rejects.
+ * Never throws and never rejects. Nothing is sent while the presentation mode is on.
  */
 export function track(
   event: MetricEvent,
@@ -73,7 +74,8 @@ export function track(
   options: { enabled?: boolean; transport?: Transport; now?: Date } = {}
 ): void {
   try {
-    if (!(options.enabled ?? metricsEnabled())) return
+    // Presentation mode (Titan #948) demonstrates the flow: it must not inflate the funnel.
+    if (!(options.enabled ?? (metricsEnabled() && !isPresentationActive()))) return
     const url = `${API_BASE}${METRICS_PATH}`
     const body = JSON.stringify(buildMetricPayload(event, step, options.now))
     const transport = options.transport ?? defaultTransport()

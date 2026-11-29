@@ -76,6 +76,13 @@ export type Question = {
   text: string
   /** Optional helper text below the question (pt-BR). */
   help?: string
+  /** Short name shown in the answer summary on the registration form (Titan #948). */
+  summaryLabel: string
+  /**
+   * "Por que perguntamos isso?" (Nielsen heuristic 10, Titan #948): one or two plain pt-BR
+   * sentences on why the question matters; the source comes from `source`.
+   */
+  why: string
   type: QuestionType
   options?: ChoiceOption[]
   /** Accessible label for number/date inputs. */

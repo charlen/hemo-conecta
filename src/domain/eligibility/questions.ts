@@ -57,6 +57,8 @@ const hadBirth = (a: Answers) => notPregnant(a) && a.recentBirth !== 'no'
 export const questions: Question[] = [
   {
     id: 'sex',
+    summaryLabel: 'Sexo biológico',
+    why: 'O corpo de homens e mulheres repõe o sangue em tempos diferentes: por isso o intervalo entre doações muda, e algumas perguntas (gravidez, parto) só valem para mulheres.',
     type: 'choice',
     text: 'Qual é o seu sexo biológico?',
     help: 'Ele define o intervalo mínimo entre doações e algumas perguntas específicas.',
@@ -69,6 +71,8 @@ export const questions: Question[] = [
   },
   {
     id: 'age',
+    summaryLabel: 'Idade',
+    why: 'A doação é segura entre 16 e 69 anos. Abaixo dos 18, a lei pede autorização do responsável.',
     type: 'number',
     text: 'Qual é a sua idade?',
     inputLabel: 'Idade em anos',
@@ -105,6 +109,8 @@ export const questions: Question[] = [
   },
   {
     id: 'weight',
+    summaryLabel: 'Peso',
+    why: 'Cada doação coleta cerca de 450 ml. Com menos de 50 kg, essa quantidade pesa demais no seu volume de sangue.',
     type: 'number',
     text: 'Qual é o seu peso?',
     inputLabel: 'Peso em quilogramas',
@@ -123,6 +129,8 @@ export const questions: Question[] = [
   },
   {
     id: 'donatedBefore',
+    summaryLabel: 'Já doou antes',
+    why: 'Quem tem mais de 60 anos só pode doar se já tiver doado antes. Para quem já doou, perguntamos a data da última doação.',
     type: 'choice',
     text: 'Você já doou sangue alguma vez?',
     options: options('Sim, já doei', 'Não, nunca doei'),
@@ -140,6 +148,8 @@ export const questions: Question[] = [
   },
   {
     id: 'lastDonationDate',
+    summaryLabel: 'Última doação',
+    why: 'O corpo precisa de 60 dias (homens) ou 90 dias (mulheres) para repor o sangue doado. Com a data, calculamos quando você pode doar de novo.',
     type: 'date',
     text: 'Quando foi a sua última doação de sangue?',
     help: 'Se não lembrar o dia exato, informe uma data aproximada.',
@@ -160,6 +170,8 @@ export const questions: Question[] = [
   },
   {
     id: 'pregnant',
+    summaryLabel: 'Gravidez',
+    why: 'Durante a gravidez o seu corpo precisa das reservas de sangue e ferro para você e o bebê.',
     type: 'choice',
     text: 'Você está grávida?',
     options: options('Sim, estou grávida', 'Não estou grávida'),
@@ -177,6 +189,8 @@ export const questions: Question[] = [
   },
   {
     id: 'recentBirth',
+    summaryLabel: 'Bebê nos últimos 12 meses',
+    why: 'Depois do parto o corpo precisa de tempo para se recuperar: o prazo muda entre parto normal e cesariana.',
     type: 'choice',
     text: `Você teve bebê nos últimos ${BREASTFEEDING_MONTHS} meses?`,
     options: [
@@ -190,6 +204,8 @@ export const questions: Question[] = [
   },
   {
     id: 'birthDate',
+    summaryLabel: 'Data do parto',
+    why: 'Com a data do parto calculamos quando termina o prazo de recuperação (90 ou 180 dias).',
     type: 'date',
     text: 'Qual foi a data do parto?',
     inputLabel: 'Data do parto',
@@ -209,6 +225,8 @@ export const questions: Question[] = [
   },
   {
     id: 'breastfeeding',
+    summaryLabel: 'Amamentação',
+    why: 'Enquanto amamenta, o seu corpo usa as reservas para produzir o leite do bebê.',
     type: 'choice',
     text: 'Você está amamentando?',
     options: options('Sim, estou amamentando', 'Não estou amamentando'),
@@ -224,6 +242,8 @@ export const questions: Question[] = [
   },
   {
     id: 'tattoo',
+    summaryLabel: 'Tatuagem ou piercing',
+    why: 'Agulhas de tatuagem e piercing podem transmitir infecções que os exames só detectam depois de alguns meses.',
     type: 'choice',
     text: `Nos últimos ${TATTOO_WAIT_MONTHS} meses, você fez tatuagem, maquiagem definitiva (micropigmentação) ou colocou piercing?`,
     options: options('Sim, fiz', 'Não fiz nenhum deles'),
@@ -232,6 +252,8 @@ export const questions: Question[] = [
   },
   {
     id: 'tattooDate',
+    summaryLabel: 'Data da tatuagem ou piercing',
+    why: 'Com a data calculamos quando terminam os 12 meses de espera.',
     type: 'date',
     text: 'Quando foi a tatuagem, micropigmentação ou piercing mais recente?',
     help: 'Se não lembrar o dia exato, informe uma data aproximada.',
@@ -250,6 +272,8 @@ export const questions: Question[] = [
   },
   {
     id: 'surgery',
+    summaryLabel: 'Cirurgia com internação',
+    why: 'Depois de uma cirurgia o corpo ainda está se recuperando e pode ter perdido sangue.',
     type: 'choice',
     text: `Nos últimos ${SURGERY_WAIT_MONTHS} meses, você fez alguma cirurgia com internação?`,
     help: 'Por exemplo: vesícula, útero, apêndice, hérnia, tireoide ou correção de fratura.',
@@ -259,6 +283,8 @@ export const questions: Question[] = [
   },
   {
     id: 'surgeryDate',
+    summaryLabel: 'Data da cirurgia',
+    why: 'Com a data calculamos quando terminam os 6 meses de recuperação.',
     type: 'date',
     text: 'Quando foi a cirurgia?',
     inputLabel: 'Data da cirurgia',
@@ -276,6 +302,8 @@ export const questions: Question[] = [
   },
   {
     id: 'transfusion',
+    summaryLabel: 'Transfusão',
+    why: 'Quem recebeu sangue espera 12 meses para garantir que nenhuma infecção passe despercebida nos exames.',
     type: 'choice',
     text: `Nos últimos ${TRANSFUSION_WAIT_MONTHS} meses, você recebeu transfusão de sangue?`,
     options: options('Sim, recebi', 'Não recebi'),
@@ -284,6 +312,8 @@ export const questions: Question[] = [
   },
   {
     id: 'transfusionDate',
+    summaryLabel: 'Data da transfusão',
+    why: 'Com a data calculamos quando terminam os 12 meses de espera.',
     type: 'date',
     text: 'Quando foi a transfusão?',
     inputLabel: 'Data da transfusão',
@@ -301,6 +331,8 @@ export const questions: Question[] = [
   },
   {
     id: 'malariaTravel',
+    summaryLabel: 'Região com malária',
+    why: 'A malária pode ser transmitida pelo sangue mesmo sem sintomas; por isso quem esteve em região com malária espera um tempo.',
     type: 'choice',
     text: `Nos últimos ${MALARIA_TRAVEL_WAIT_DAYS} dias, você esteve em alguma região com malária?`,
     help: 'Por exemplo: estados da região amazônica (AC, AM, AP, PA, RO, RR, partes de MT, MA e TO) ou outros países com malária.',
@@ -318,6 +350,8 @@ export const questions: Question[] = [
   },
   {
     id: 'permanentCondition',
+    summaryLabel: 'Situações definitivas',
+    why: 'Essas condições podem ser transmitidas pelo sangue. A pergunta protege quem vai receber a doação, e a resposta não é enviada nem guardada.',
     type: 'choice',
     text: 'Alguma destas situações já aconteceu com você?',
     help: 'Hepatite depois dos 11 anos de idade; diagnóstico de HIV, HTLV ou doença de Chagas; uso, alguma vez, de drogas injetáveis não prescritas. Sua resposta é confidencial e serve apenas para proteger quem vai receber o sangue.',
