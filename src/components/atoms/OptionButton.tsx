@@ -8,7 +8,7 @@ import { ButtonHTMLAttributes } from 'react'
  * layout shift.
  */
 const base =
-  'flex items-center rounded-2xl border-[3px] text-xl focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300'
+  'flex items-center rounded-2xl border-[3px] text-xl focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2'
 const sizes = {
   /** Screening answers: full-width rows. */
   regular: 'gap-4 min-h-[72px] w-full px-5 py-4 text-left',

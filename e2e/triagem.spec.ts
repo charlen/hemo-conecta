@@ -28,7 +28,7 @@ async function start(page: Page) {
 const SAME_DAY = /dormiu|dormir|sono|alcoólica|gripe|resfriado|febre|covid|dentista|odontol/i
 
 async function expectQuestion(page: Page, text: string | RegExp) {
-  const heading = page.getByRole('heading', { level: 3, name: text })
+  const heading = page.getByRole('heading', { level: 2, name: text })
   await expect(heading).toBeVisible()
   expect(await heading.textContent()).not.toMatch(SAME_DAY)
 }
