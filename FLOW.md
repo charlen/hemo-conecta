@@ -168,6 +168,8 @@ Contador de funil **sem rastreador de terceiros, sem cookies, sem ids e sem dado
 | `share_click` | "Compartilhar no WhatsApp" ou "Indicar alguém" |
 | `opt_out` | pedido de `#/sair` aceito (2xx) |
 
+No modo apresentação (Titan #948) nenhum evento é enviado.
+
 - Envio por `navigator.sendBeacon` (Blob `application/json`); se o navegador recusar, `fetch` com `keepalive`, `credentials: 'omit'`, `cache: 'no-store'` e `referrerPolicy: 'no-referrer'`
 - **O backend deve**: responder `204` (ou `202`) sem corpo; aceitar só os três campos (rejeitar extras com 400) e os eventos da lista; **não guardar IP, User-Agent, cookies nem cabeçalhos** (agregar contagens por evento/step/dia é suficiente); aplicar rate limit por IP só em memória; corpo pequeno (o proxy já limita a 16 KB)
 - Nunca enviar respostas da triagem, nome, telefone, local, tipo sanguíneo ou qualquer identificador. Novo evento? Atualize esta tabela e o backend
@@ -188,6 +190,26 @@ Quem não pode doar recebe um convite para ajudar de outro jeito, não um beco s
 - **Convite para ajudar** (ambos): "Uma doação pode salvar até quatro vidas..." e dois links para o WhatsApp (`https://wa.me/?text=...`, nova aba) com mensagem pt-BR pré-preenchida e a URL do site (`window.location.origin`): "Compartilhar no WhatsApp" (campanha) e "Indicar alguém" (indicação pessoal). Textos em `src/utils/share.ts`.
 - **61+ que nunca doou**: "Familiares e amigos de 16 a 60 anos podem fazer a primeira doação: convide alguém, a sua indicação também salva vidas." **70+**: "Familiares e amigos de 16 a 69 anos podem doar..."
 - Ações: "Corrigir resposta" (volta à pergunta) e "Voltar ao início".
+
+## Heurísticas de Nielsen (Titan #948)
+Auditoria completa em `docs/heuristicas-nielsen.md`. O que mudou no fluxo:
+- **Posição lembrada**: o `FlowContext` guarda `resume` (pergunta atual). "Voltar" no cadastro abre a **última** pergunta; Ajuda e `#/sair` voltam ao mesmo ponto; os dados digitados no cadastro ficam guardados ao sair dele
+- **Resumo com "Alterar"** no cadastro ("Suas respostas da triagem (N)", recolhido): reabre a pergunta com a resposta preenchida; ao continuar, só aparecem perguntas que a nova resposta abriu (`nextUnansweredQuestion`) e a triagem é reavaliada inteira (uma idade nova pode interromper); depois volta ao cadastro
+- **Recomeçar** (triagem e cadastro) com confirmação; apaga respostas e dados digitados
+- **Atalhos**: em perguntas de escolha, teclas 1–9 escolhem e Enter continua (fora de campos/botões e sem diálogo aberto); dica e teclas visíveis só a partir de `md`
+- **"Por que perguntamos isso?"** em cada pergunta (`Question.why` + fonte de `source`)
+- **Máscaras**: telefone `(81) 98888-7777` (8 ou 9 dígitos), CEP `50030-230` quando o campo só tem números; idade só dígitos, peso com uma vírgula. Telefone incompleto, CEP com menos de 8 números, local ou nome curtos dão erro no próprio campo (ao sair dele e antes do envio): nada é enviado
+- **Mensagens de erro** sempre com o que aconteceu + como corrigir (`validateInput`, `utils/masks.ts`, `MESSAGES`)
+- **Ajuda** em `#/ajuda` (dúvidas frequentes), linkada na boas-vindas, triagem e cadastro
+- Fechar/recarregar a aba com dados digitados no cadastro pede confirmação (`beforeunload`)
+
+## Modo apresentação (Titan #948)
+Tour das heurísticas para a disciplina de usabilidade. **O público nunca vê nada disso sem um token válido.**
+- Entrada: `#/apresentacao?t=<token>` → `GET /api/v1/apresentacao/verificar?t=<token>` (mesma origem pelo proxy `/api/`, `credentials: omit`, `no-store`). `204` = válido; `401`/`403` = "Link de apresentação inválido ou expirado"; outra resposta/rede = "Não conseguimos verificar o link agora" com "Tentar de novo"
+- Válido: `sessionStorage['hemo-conecta:apresentacao'] = {"exp": <epoch ms>}` (só nesta aba; 12 h a partir de agora, o backend ainda não informa a expiração), o **token não é guardado** e sai da URL e do histórico (`location.replace('#/')`). Sessão vencida desliga sozinha
+- Ativo: botões flutuantes "Tour das heurísticas" e "Sair do modo apresentação"; **o cadastro e o `#/sair` só simulam o envio** (nenhuma chamada a `/api/v1/donors`) e **as métricas não são enviadas**
+- Tour (`src/presentation/`): `tourSteps.ts` (28 passos em dados: `{id, heuristic, title, screen, how, target, fallbackTarget?, ux, technical}`), `tourScreens.ts` (leva o app à tela do passo com respostas fictícias: mulher, 34 anos, doou há 30 dias, tatuagem há 3 meses; contato "Maria Exemplo"), `HeuristicsTour.tsx` (motor sem dependência: `<dialog>` modal, Tab preso no cartão, Esc fecha, ←/→ navegam, destaque em `[data-tour="<id>"]`, rolagem até o alvo, cartão em folha inferior no celular, sem animação com movimento reduzido), índice das 10 heurísticas e "Passo N de 28"
+- Backend em construção em paralelo; os e2e simulam o endpoint (`page.route`)
 
 ## Gancho futuro: lembrete por WhatsApp
 O `available_from` enviado ao backend é o gancho para o hemocentro chamar a pessoa (ou um lembrete por WhatsApp) na data certa. O envio e o consentimento já existem (Titan #857, #816); o lembrete em si depende do sistema do hemocentro.
