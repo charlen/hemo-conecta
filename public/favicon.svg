@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hemo Conecta">
+  <rect width="64" height="64" rx="14" fill="#1d4ed8"/>
+  <path d="M32 9c7.5 10.2 16 20.6 16 30a16 16 0 0 1-32 0c0-9.4 8.5-19.8 16-30Z" fill="#fff"/>
+  <path d="M32 29v16M24 37h16" stroke="#b91c1c" stroke-width="5" stroke-linecap="round"/>
+</svg>

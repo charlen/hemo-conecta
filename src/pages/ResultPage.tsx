@@ -8,6 +8,7 @@ import { TextField } from '../components/molecules/TextField'
 import { BloodTypeField } from '../components/molecules/BloodTypeField'
 import { RegistrationSuccess } from '../components/organisms/RegistrationSuccess'
 import { DONATION_DAY_TIPS, formatDatePtBR } from '../domain/eligibility'
+import { track } from '../services/metrics'
 import { buildDonorPayload, CONSENT_TEXT, registerDonor, type BloodType, type FormField } from '../services/donorApi'
 
 function CheckIcon() {
@@ -78,6 +79,7 @@ export function ResultPage() {
     event.preventDefault()
     if (!canSubmit || sendingRef.current) return
     sendingRef.current = true
+    track('registration_submitted')
     setSending(true)
     setFormError('')
     setFieldErrors({})
@@ -98,6 +100,7 @@ export function ResultPage() {
     sendingRef.current = false
     setSending(false)
     if (result.ok) {
+      track('registration_success')
       updateTriagem({ registered: { id: result.id } })
       return
     }
@@ -307,12 +310,18 @@ export function ResultPage() {
             <Button type="button" variant="secondary" onClick={prevStep} disabled={sending}>
               Voltar
             </Button>
-            <Button type="submit" variant="primary" disabled={!canSubmit} aria-busy={sending || undefined}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!canSubmit}
+              aria-busy={sending || undefined}
+              aria-describedby={!canSubmit && !sending ? 'submit-hint' : undefined}
+            >
               {sending ? 'Enviando cadastro…' : 'Confirmar cadastro'}
             </Button>
           </ButtonRow>
           {!canSubmit && !sending && (
-            <p className="text-lg text-slate-600 leading-relaxed" data-testid="submit-hint">
+            <p id="submit-hint" className="text-lg text-slate-600 leading-relaxed" data-testid="submit-hint">
               Para confirmar, preencha nome, local e telefone e marque a autorização de contato.
             </p>
           )}

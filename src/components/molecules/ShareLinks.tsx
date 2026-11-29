@@ -1,7 +1,8 @@
 import { SHARE_MESSAGES, siteUrl, whatsappShareUrl } from '../../utils/share'
+import { track } from '../../services/metrics'
 
 const linkBase =
-  'inline-flex items-center justify-center gap-3 px-6 py-4 min-h-[56px] text-xl font-semibold rounded-2xl text-center focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300'
+  'inline-flex items-center justify-center gap-3 px-6 py-4 min-h-[56px] text-xl font-semibold rounded-2xl text-center focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2'
 
 function WhatsAppIcon() {
   return (
@@ -21,6 +22,7 @@ export function ShareLinks() {
     <div className="flex flex-col sm:flex-row gap-4">
       <a
         href={whatsappShareUrl(SHARE_MESSAGES.campaign, url)}
+        onClick={() => track('share_click')}
         target="_blank"
         rel="noopener noreferrer"
         className={`${linkBase} bg-[#15803d] text-white hover:bg-[#166534]`}
@@ -31,6 +33,7 @@ export function ShareLinks() {
       </a>
       <a
         href={whatsappShareUrl(SHARE_MESSAGES.referral, url)}
+        onClick={() => track('share_click')}
         target="_blank"
         rel="noopener noreferrer"
         className={`${linkBase} bg-white border-[3px] border-[#15803d] text-[#14532d] hover:bg-green-50`}
