@@ -42,6 +42,11 @@ export type Evaluation = {
   returnDate?: IsoDate
   /** Non-blocking information for eligible answers (e.g. guardian authorization for 16–17). */
   notice?: string
+  /**
+   * Invitation to help another way, shown on the interruption screen instead of the
+   * default one (e.g. 61+ first-timers: family and friends aged 16 to 60 can donate).
+   */
+  invitation?: string
 }
 
 export type ChoiceOption = { value: string | boolean; label: string }

@@ -117,7 +117,7 @@ export function ScreeningPage() {
         step={2}
         total={3}
         stepProgress={stepProgress}
-        title="Triagem interrompida"
+        title="Você ainda pode salvar vidas"
         subtitle="Obrigado por responder com sinceridade"
       >
         <ScreeningInterruption

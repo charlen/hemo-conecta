@@ -7,6 +7,7 @@ import {
   nextQuestion,
   previousQuestion,
   questions,
+  screeningProgress,
   validateInput,
   type Answers,
   type QuestionId
@@ -266,6 +267,35 @@ describe('definitive impediments', () => {
     expect(r.returnDate).toBeUndefined()
     expect(evaluate('permanentCondition', { permanentCondition: false }).outcome).toBe('eligible')
   })
+
+  it('never restates the sensitive condition in the message', () => {
+    const r = evaluate('permanentCondition', { permanentCondition: true })
+    expect(r.reason).not.toMatch(/hepatite|HIV|HTLV|Chagas|droga/i)
+    expect(r.invitation).toBeUndefined()
+  })
+})
+
+describe('invitation to help another way', () => {
+  it('61+ first-timers: family and friends aged 16 to 60 can make their first donation', () => {
+    const r = evaluate('donatedBefore', { age: 65, donatedBefore: false })
+    expect(r.outcome).toBe('permanent')
+    expect(r.invitation).toMatch(/16 a 60 anos/)
+    expect(r.invitation).toMatch(/primeira doação/)
+  })
+
+  it('over 69: family and friends aged 16 to 69 can donate', () => {
+    expect(evaluate('age', { age: 72 }).invitation).toMatch(/16 a 69 anos/)
+  })
+
+  it('rule messages are a single sentence for permanent outcomes', () => {
+    for (const r of [
+      evaluate('age', { age: 72 }),
+      evaluate('donatedBefore', { age: 65, donatedBefore: false }),
+      evaluate('permanentCondition', { permanentCondition: true })
+    ]) {
+      expect(r.reason.replace(/\.$/, '')).not.toMatch(/[.!?]/)
+    }
+  })
 })
 
 describe('evaluateScreening', () => {
@@ -301,6 +331,36 @@ describe('navigation', () => {
   it('women answer every question; first-time men answer fewer', () => {
     expect(applicableQuestions({ sex: 'Feminino' })).toHaveLength(questions.length)
     expect(applicableQuestions(eligibleMan).length).toBe(13)
+  })
+})
+
+describe('screeningProgress', () => {
+  it('starts at 0 and grows with the fixed question order', () => {
+    expect(screeningProgress('sex')).toBe(0)
+    expect(screeningProgress('age')).toBeCloseTo(1 / questions.length)
+    expect(screeningProgress('permanentCondition')).toBeCloseTo((questions.length - 1) / questions.length)
+  })
+
+  it('never goes backward while walking forward, whatever the answers', () => {
+    const paths: Answers[] = [eligibleMan, { ...eligibleMan, sex: 'Feminino', recentBirth: 'vaginal', tattoo: true }, {}]
+    for (const answers of paths) {
+      let id: QuestionId | undefined = 'sex'
+      let last = -1
+      while (id) {
+        const p = screeningProgress(id)
+        expect(p).toBeGreaterThan(last)
+        expect(p).toBeLessThan(1)
+        last = p
+        id = nextQuestion(id, answers)?.id
+      }
+    }
+  })
+
+  it('does not depend on follow-up questions opening or closing', () => {
+    // Answering "yes" to tattoo adds a follow-up question; progress keeps moving forward either way.
+    const before = screeningProgress('tattoo')
+    expect(screeningProgress(nextQuestion('tattoo', { tattoo: true })!.id)).toBeGreaterThan(before)
+    expect(screeningProgress(nextQuestion('tattoo', { tattoo: false })!.id)).toBeGreaterThan(before)
   })
 })
 
