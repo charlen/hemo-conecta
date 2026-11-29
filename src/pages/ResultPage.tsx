@@ -5,9 +5,10 @@ import { Button } from '../components/atoms/Button'
 import { ButtonRow } from '../components/molecules/ButtonRow'
 import { DataUseNotice } from '../components/molecules/DataUseNotice'
 import { TextField } from '../components/molecules/TextField'
+import { BloodTypeField } from '../components/molecules/BloodTypeField'
 import { RegistrationSuccess } from '../components/organisms/RegistrationSuccess'
 import { DONATION_DAY_TIPS, formatDatePtBR } from '../domain/eligibility'
-import { buildDonorPayload, CONSENT_TEXT, registerDonor, type FormField } from '../services/donorApi'
+import { buildDonorPayload, CONSENT_TEXT, registerDonor, type BloodType, type FormField } from '../services/donorApi'
 
 function CheckIcon() {
   return (
@@ -37,7 +38,7 @@ function DonationDayTips() {
   )
 }
 
-const FIELD_ORDER: FormField[] = ['nome', 'cepCidade', 'telefone', 'consent']
+const FIELD_ORDER: FormField[] = ['nome', 'cepCidade', 'telefone', 'bloodType', 'consent']
 
 /**
  * Registration step. Everyone who reaches it can register, also when they need to wait
@@ -50,6 +51,7 @@ export function ResultPage() {
   const [nome, setNome] = useState(state.nome || '')
   const [cepCidade, setCepCidade] = useState(state.cepCidade || '')
   const [telefone, setTelefone] = useState(state.telefone || '')
+  const [bloodType, setBloodType] = useState<BloodType | undefined>(state.bloodType)
   const [consent, setConsent] = useState(false)
   const [website, setWebsite] = useState('')
   const [sending, setSending] = useState(false)
@@ -60,6 +62,7 @@ export function ResultPage() {
     nome: useRef<HTMLInputElement>(null),
     cepCidade: useRef<HTMLInputElement>(null),
     telefone: useRef<HTMLInputElement>(null),
+    bloodType: useRef<HTMLDivElement>(null),
     consent: useRef<HTMLInputElement>(null)
   }
   const deferred = state.deferrals.length > 0
@@ -78,11 +81,12 @@ export function ResultPage() {
     setSending(true)
     setFormError('')
     setFieldErrors({})
-    updateTriagem({ nome, cepCidade, telefone })
+    updateTriagem({ nome, cepCidade, telefone, bloodType })
     const payload = buildDonorPayload({
       nome,
       cepCidade,
       telefone,
+      bloodType,
       answers: state.answers,
       deferrals: state.deferrals,
       availableFrom: state.availableFrom,
@@ -229,6 +233,15 @@ export function ResultPage() {
               onChange={(e) => {
                 setTelefone(e.target.value)
                 clearError('telefone')
+              }}
+            />
+            <BloodTypeField
+              ref={refs.bloodType}
+              value={bloodType}
+              error={fieldErrors.bloodType}
+              onChange={(value) => {
+                setBloodType(value)
+                clearError('bloodType')
               }}
             />
             {/* Honeypot: hidden from people and assistive tech; bots that fill it get a fake success. */}

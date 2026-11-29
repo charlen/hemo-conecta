@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useState } from 'react'
 import type { Answers, Deferral, IsoDate } from '../domain/eligibility'
+import type { BloodType } from '../services/donorApi'
 
 export type TriagemState = {
   answers: Answers
@@ -14,6 +15,8 @@ export type TriagemState = {
   nome?: string
   cepCidade?: string
   telefone?: string
+  /** Optional blood type (Titan #815); undefined = "Não sei". */
+  bloodType?: BloodType
   /** Set once the backend accepted the registration (Titan #857): the page shows the success state. */
   registered?: { id: string }
 }
@@ -37,7 +40,8 @@ const initialState: TriagemState = {
   availabilityNote: undefined,
   nome: undefined,
   cepCidade: undefined,
-  telefone: undefined
+  telefone: undefined,
+  bloodType: undefined
 }
 
 export function FlowProvider({ children }: { children: ReactNode }) {

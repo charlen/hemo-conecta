@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  BLOOD_TYPES,
   buildDonorPayload,
   CONSENT_TEXT_VERSION,
   DEFERRAL_REASON_CODES,
@@ -74,6 +75,29 @@ describe('buildDonorPayload', () => {
     expect(payload.triage.deferrals).toEqual([{ reason_code: 'pregnant' }])
   })
 
+  it('blood type informed: sent as blood_type with the exact value', () => {
+    for (const type of BLOOD_TYPES) {
+      const payload = buildDonorPayload({ ...base, bloodType: type })
+      expect(payload.blood_type).toBe(type)
+      expect(JSON.parse(JSON.stringify(payload)).blood_type).toBe(type)
+    }
+    expect(BLOOD_TYPES).toEqual(['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'])
+  })
+
+  it('"Não sei" (no blood type): the field is omitted, not null or empty', () => {
+    const payload = buildDonorPayload({ ...base, bloodType: undefined })
+    expect('blood_type' in payload).toBe(false)
+    expect(JSON.stringify(payload)).not.toMatch(/blood_type/)
+  })
+
+  it('never sends a blood type outside the allowlist', () => {
+    // Defensive: a stale or tampered value (e.g. "Não sei", "o+") is dropped instead of causing a 422.
+    for (const value of ['Não sei', 'o+', 'AB', '', 'A+ ']) {
+      const payload = buildDonorPayload({ ...base, bloodType: value as never })
+      expect('blood_type' in payload).toBe(false)
+    }
+  })
+
   it('keeps the honeypot value (the backend fakes success and stores nothing)', () => {
     expect(buildDonorPayload({ ...base, website: 'spam' }).website).toBe('spam')
   })
@@ -142,6 +166,13 @@ describe('registerDonor', () => {
 })
 
 describe('mapFieldErrors', () => {
+  it('blood_type errors go to the blood type field', () => {
+    expect(mapFieldErrors({ blood_type: 'tipo sanguíneo inválido' })).toEqual({
+      fieldErrors: { bloodType: 'Tipo sanguíneo inválido' },
+      message: MESSAGES.fields
+    })
+  })
+
   it('consent errors go to the consent checkbox', () => {
     expect(mapFieldErrors({ 'consent.whatsapp_contact': 'é preciso autorizar o contato pelo WhatsApp' })).toEqual({
       fieldErrors: { consent: 'É preciso autorizar o contato pelo WhatsApp' },
