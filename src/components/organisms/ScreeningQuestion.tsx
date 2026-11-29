@@ -11,10 +11,30 @@ type ScreeningQuestionProps = {
   today: string
 }
 
+/*
+ * Selected state must be obvious at a glance (Titan #930): thick primary border, tinted
+ * background, bold dark-blue text and a filled check mark; unselected stays neutral with
+ * an empty circle. Explicit hex values are used because Tailwind 4 does not generate the
+ * `primary` color from tailwind.config.js. The same border width in both states avoids
+ * layout shift.
+ */
 const optionBase =
-  'min-h-[72px] w-full rounded-2xl border-2 px-6 py-4 text-xl font-semibold text-left sm:text-center transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300'
-const optionSelected = 'border-[#2563eb] bg-blue-50 text-slate-900'
-const optionIdle = 'border-slate-300 bg-white text-slate-800 hover:border-[#2563eb]'
+  'flex items-center gap-4 min-h-[72px] w-full rounded-2xl border-[3px] px-5 py-4 text-xl text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300'
+const optionSelected = 'border-[#2563eb] bg-[#dbeafe] text-[#1e3a8a] font-bold shadow-md'
+const optionIdle = 'border-slate-300 bg-white text-slate-800 font-semibold hover:border-slate-500 hover:bg-slate-50'
+
+function OptionMark({ selected }: { selected: boolean }) {
+  if (!selected) {
+    return <span aria-hidden="true" className="shrink-0 h-8 w-8 rounded-full border-[3px] border-slate-400 bg-white" />
+  }
+  return (
+    <span aria-hidden="true" className="shrink-0 h-8 w-8 rounded-full bg-[#2563eb] text-white flex items-center justify-center">
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    </span>
+  )
+}
 
 /** One screening question: heading, optional help, and the matching input. */
 export const ScreeningQuestion = forwardRef<HTMLHeadingElement, ScreeningQuestionProps>(function ScreeningQuestion(
@@ -53,9 +73,11 @@ export const ScreeningQuestion = forwardRef<HTMLHeadingElement, ScreeningQuestio
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onChange(option.value)}
+                data-selected={selected}
                 className={`${optionBase} ${selected ? optionSelected : optionIdle}`}
               >
-                {option.label}
+                <OptionMark selected={selected} />
+                <span>{option.label}</span>
               </button>
             )
           })}
