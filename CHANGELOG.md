@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Convite para ajudar de outro jeito nas telas de interrupção: links "Compartilhar no WhatsApp" e "Indicar alguém" (wa.me com mensagem pt-BR e URL do site), menção a lembrete futuro na data de retorno e, para 61+ sem doação anterior, convite a familiares e amigos de 16 a 60 anos (Titan #935)
+- `nginx/default.conf` com Cache-Control (`no-cache` para index.html e fallback SPA, `public, max-age=31536000, immutable` para `/assets/`), `.dockerignore` e `npm run check:nginx` (Titan #934)
+- `screeningProgress` no domínio, barra com `role="progressbar"`, `src/utils/share.ts` e testes (72 unitários); e2e com opção selecionada, botão desabilitado, progresso e convite aos 65 anos (8 cenários x 2 projetos = 16 testes, 15 capturas por projeto)
 - Módulo de domínio puro `src/domain/eligibility/` com perguntas, regras com fonte e avaliador `{ outcome: eligible | temporary | permanent, reason, returnDate?, notice? }` (Titan #852)
 - Árvore de triagem completa conforme Portaria de Consolidação MS nº 5/2017 Anexo IV e orientação MS: 16–17 anos com aviso de autorização do responsável, primeira doação (61+ só quem já doou), intervalo 60/90 dias com data de retorno, perguntas separadas para tatuagem/piercing, cirurgia e transfusão com data de retorno, sintomas gripais/Covid, gravidez/parto/amamentação (só Feminino), dentista, álcool 12 h, sono, viagem a área de malária e impedimentos definitivos (Titan #851)
 - Tela de interrupção indicando impedimento temporário (com data em pt-BR) ou definitivo (Titan #853)
@@ -16,6 +19,9 @@
 - App.tsx com roteamento Welcome → Screening → Result
 
 ### Changed
+- Telas de interrupção com título "Você ainda pode salvar vidas", selos "Pausa temporária"/"Outra forma de ajudar" e regras definitivas em uma frase sem tom de recusa; a resposta sensível nunca é repetida (Titan #935)
+- Dockerfile: `EXPOSE 80` (antes 8050, porta em que o nginx nunca ouviu; compose continua 8051:80)
+- Capturas e2e com `animations: 'disabled'`
 - `npm run build` executa `tsc --noEmit` antes do `vite build`; vitest restrito a `src/`
 - FlowContext guarda respostas tipadas e avisos não bloqueantes
 - AGENTS.md atualizado com regras de funil de descarte rápido, interrupção imediata e coleta de dados pós-triagem
@@ -27,6 +33,11 @@
 - `src/mocks/eligibility.ts` (substituído pelo módulo de domínio) e placeholder `src/utils/math.ts`/`math.test.ts`
 
 ### Fixed
+- Opção selecionada quase indistinguível: agora borda 3px `#2563eb`, fundo `#dbeafe`, texto azul-escuro em negrito e ícone de check; não selecionada neutra com círculo vazio (Titan #930)
+- Contador "Pergunta 1 de 21" → "2 de 17": agora só "Pergunta N" (Titan #931)
+- Barra de progresso parada em ~66% durante toda a triagem: agora avança a cada resposta dentro do passo 2 (Titan #932)
+- Botão "Continuar" desabilitado idêntico ao habilitado (cor via `style` inline): agora cinza, sem sombra e com `cursor-not-allowed` em todos os usos do átomo Button (Titan #933)
+- Navegador mantinha o index.html antigo após deploy (nginx sem Cache-Control) (Titan #934)
 - Peso de exatamente 50 kg passa a ser aceito (mínimo inclusivo) (Titan #850)
 - Estado selecionado das opções da triagem não aparecia (classe `border-primary` não gerada no Tailwind 4)
 - Correção de erro de tipagem em ScreeningPage.tsx: cast de contexto para RespostasTriagem e tipagem de sexo para SexoBiologico, resolvendo incompatibilidade de tipos no validador de triagem
