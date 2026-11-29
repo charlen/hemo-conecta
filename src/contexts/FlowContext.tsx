@@ -1,6 +1,5 @@
 import { createContext, ReactNode, useState } from 'react'
 import type { Answers, Deferral, IsoDate } from '../domain/eligibility'
-import type { Registration } from '../utils/registration'
 
 export type TriagemState = {
   answers: Answers
@@ -15,8 +14,8 @@ export type TriagemState = {
   nome?: string
   cepCidade?: string
   telefone?: string
-  /** Payload built when the registration is confirmed (no backend yet). */
-  registration?: Registration
+  /** Set once the backend accepted the registration (Titan #857): the page shows the success state. */
+  registered?: { id: string }
 }
 
 export type FlowContextType = {

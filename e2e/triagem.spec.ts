@@ -66,6 +66,14 @@ async function expectShareLinks(page: Page) {
   await expect(page.getByRole('button', { name: 'Voltar ao início' })).toBeVisible()
 }
 
+async function expectShareLinksOnly(page: Page) {
+  for (const name of [/Compartilhar no WhatsApp/, /Indicar alguém/]) {
+    const link = page.getByRole('link', { name })
+    await expect(link).toBeVisible()
+    expect((await link.getAttribute('href')) ?? '').toMatch(/^https:\/\/wa\.me\/\?text=/)
+  }
+}
+
 async function expectRegistrationForm(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Seu cadastro de doador' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 2, name: 'No dia da doação' })).toBeVisible()
@@ -92,6 +100,33 @@ async function answerRemainingNo(page: Page) {
   await choose(page, /recebeu transfusão/, 'Não recebi')
   await choose(page, /região com malária/, 'Não estive')
   await choose(page, 'Alguma destas situações já aconteceu com você?', 'Não, nenhuma delas')
+}
+
+type Body = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/**
+ * Mocks POST /api/v1/donors (no real backend) and collects the parsed request bodies.
+ * `delayMs` keeps the request pending to observe the sending state.
+ */
+async function mockRegister(page: Page, status: number, body: unknown = { id: 'e2e-id', status: 'registered' }, headers: Record<string, string> = {}, delayMs = 0) {
+  const requests: Body[] = []
+  await page.route('**/api/v1/donors', async (route) => {
+    requests.push(route.request().postDataJSON())
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs))
+    await route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) })
+  })
+  return requests
+}
+
+/** Shortest path to the registration form: man, 30, first donation, nothing else. */
+async function reachForm(page: Page) {
+  await start(page)
+  await choose(page, 'Qual é o seu sexo biológico?', 'Masculino')
+  await fill(page, 'Qual é a sua idade?', 'Idade em anos', '30')
+  await fill(page, 'Qual é o seu peso?', 'Peso em quilogramas', '80')
+  await choose(page, 'Você já doou sangue alguma vez?', 'Não, nunca doei')
+  await answerRemainingNo(page)
+  await expectRegistrationForm(page)
 }
 
 test.describe('Triagem de doadores', () => {
@@ -155,10 +190,10 @@ test.describe('Triagem de doadores', () => {
     await expect(page.getByTestId('availability')).toHaveCount(0)
     await expect(page.getByText('Parabéns, você pode doar').first()).toBeAttached()
     await fillContact(page)
-    await shot(page, testInfo, '07-formulario-cadastro', 'Elegível: formulário de cadastro com as dicas "No dia da doação"')
-
-    page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+    // Consent (Titan #816) starts unchecked and is required: submit stays disabled.
+    await expect(page.getByRole('checkbox', { name: /Autorizo o hemocentro/ })).not.toBeChecked()
+    await expect(page.getByRole('button', { name: 'Confirmar cadastro' })).toBeDisabled()
+    await shot(page, testInfo, '07-formulario-cadastro', 'Elegível: formulário de cadastro com dicas, autorização de contato desmarcada e "Como usamos seus dados"')
   })
 
   test('menor de 18 anos é informado sobre autorização do responsável', async ({ page }, testInfo) => {
@@ -193,8 +228,20 @@ test.describe('Triagem de doadores', () => {
     await fillContact(page)
     await shot(page, testInfo, '09-cadastro-disponivel-a-partir', 'Última doação há 30 dias: cadastro com "Disponível para doar a partir de 31 de dezembro de 2026"')
 
-    page.once('dialog', (dialog) => dialog.accept())
+    const requests = await mockRegister(page, 201)
+    await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
     await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cadastro recebido!' })).toBeVisible()
+    await expect(page.getByTestId('success-available-from')).toContainText('31 de dezembro de 2026')
+    const body = requests[0]
+    expect(body.available_from).toBe('2026-12-31')
+    expect(body.triage).toEqual({
+      sex: 'Masculino',
+      age: 30,
+      donated_before: true,
+      deferrals: [{ reason_code: 'lastDonationDate', until: '2026-12-31' }]
+    })
+    await shot(page, testInfo, '20-cadastro-recebido-com-data', 'Cadastro recebido: o hemocentro chama pelo WhatsApp a partir de 31 de dezembro de 2026')
   })
 
   test('vários prazos: vale a data mais distante', async ({ page }, testInfo) => {
@@ -359,5 +406,126 @@ test.describe('Triagem de doadores', () => {
 
     await page.getByRole('button', { name: 'Corrigir resposta' }).click()
     await expectQuestion(page, 'Você já doou sangue alguma vez?')
+  })
+})
+
+test.describe('Envio do cadastro (API simulada)', () => {
+  test('sucesso: envia o payload exato e mostra "Cadastro recebido!"', async ({ page }, testInfo) => {
+    await reachForm(page)
+    const requests = await mockRegister(page, 201, { id: 'e2e-id', status: 'registered' }, {}, 600)
+    await fillContact(page)
+    const submit = page.getByRole('button', { name: 'Confirmar cadastro' })
+    const consent = page.getByRole('checkbox', { name: /Autorizo o hemocentro/ })
+    await expect(consent).not.toBeChecked()
+    await expect(submit).toBeDisabled()
+    await expect(page.getByTestId('data-use')).toContainText('responda SAIR no WhatsApp')
+    await consent.check()
+    await expect(submit).toBeEnabled()
+    await page.mouse.move(0, 0)
+    await shot(page, testInfo, '19-formulario-com-autorizacao', 'Formulário preenchido com a autorização de contato pelo WhatsApp marcada')
+
+    await submit.click()
+    // Sending state: no double submit.
+    const sending = page.getByRole('button', { name: 'Enviando cadastro…' })
+    await expect(sending).toBeDisabled()
+    await sending.click({ force: true }).catch(() => {})
+    await expect(page.getByRole('heading', { level: 1, name: 'Cadastro recebido!' })).toBeVisible()
+    expect(requests).toHaveLength(1)
+
+    expect(requests[0]).toEqual({
+      name: 'Maria da Silva',
+      phone: '(41) 99999-0000',
+      location: 'Centro, Curitiba',
+      triage: { sex: 'Masculino', age: 30, donated_before: false, deferrals: [] },
+      consent: { whatsapp_contact: true, text_version: '2026-11-29-v1', accepted_at: TODAY.toISOString() },
+      website: ''
+    })
+    expect(JSON.stringify(requests[0])).not.toMatch(/permanent|weight/i)
+
+    const success = page.getByTestId('registration-success')
+    await expect(success).toContainText('vai chamar você pelo WhatsApp')
+    await expect(success).toContainText('(41) 99999-0000')
+    await expect(page.getByTestId('success-available-from')).toHaveCount(0)
+    await expect(page.getByLabel('Nome completo')).toHaveCount(0)
+    await expectShareLinksOnly(page)
+    await shot(page, testInfo, '21-cadastro-recebido', 'Cadastro recebido: próximos passos, dicas do dia da doação e convite para compartilhar')
+  })
+
+  test('422: mensagens do servidor aparecem em cada campo', async ({ page }, testInfo) => {
+    await reachForm(page)
+    await mockRegister(page, 422, {
+      error: 'validation_failed',
+      fields: {
+        name: 'deve ter entre 3 e 120 caracteres',
+        phone: 'telefone brasileiro inválido: informe DDD + número (10 ou 11 dígitos)'
+      }
+    })
+    await page.getByLabel('Nome completo').fill('Al')
+    await page.getByLabel('CEP ou Bairro/Cidade').fill('Centro, Curitiba')
+    await page.getByLabel('Telefone com DDD').fill('1234')
+    await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+
+    const nome = page.getByLabel('Nome completo')
+    const telefone = page.getByLabel('Telefone com DDD')
+    await expect(nome).toHaveAttribute('aria-invalid', 'true')
+    await expect(nome).toHaveAccessibleDescription('Deve ter entre 3 e 120 caracteres')
+    await expect(telefone).toHaveAccessibleDescription(/Telefone brasileiro inválido/)
+    await expect(page.getByLabel('CEP ou Bairro/Cidade')).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByTestId('form-error')).toHaveText('Confira os campos destacados em vermelho.')
+    await expect(nome).toBeFocused()
+    await shot(page, testInfo, '22-erros-no-formulario', 'Erros do servidor (422) mostrados ao lado de cada campo')
+
+    // Editing a field clears its error.
+    await nome.fill('Alice Souza')
+    await expect(nome).not.toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('429: pede para tentar em instantes', async ({ page }, testInfo) => {
+    await reachForm(page)
+    await mockRegister(page, 429, { error: 'rate_limited' }, { 'Retry-After': '60' })
+    await fillContact(page)
+    await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Muitas tentativas seguidas. Tente de novo em instantes.')
+    await expect(page.getByRole('button', { name: 'Confirmar cadastro' })).toBeEnabled()
+    await shot(page, testInfo, '23-muitas-tentativas', 'Limite de tentativas (429): mensagem amigável para tentar em instantes')
+  })
+
+  test('falha de rede ou 5xx: mensagem para tentar de novo', async ({ page }) => {
+    await reachForm(page)
+    await page.route('**/api/v1/donors', (route) => route.abort('failed'))
+    await fillContact(page)
+    await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+    await expect(page.getByRole('alert')).toContainText('Não conseguimos enviar agora')
+  })
+
+  test('página "Não quero mais receber mensagens" com confirmação neutra', async ({ page }, testInfo) => {
+    await reachForm(page)
+    const link = page.getByTestId('data-use').getByRole('link', { name: /Não quero mais receber mensagens/ })
+    await expect(link).toHaveAttribute('href', '#/sair')
+
+    const bodies: Body[] = []
+    await page.route('**/api/v1/donors/opt-out', async (route) => {
+      bodies.push(route.request().postDataJSON())
+      await route.fulfill({ status: 202, contentType: 'application/json', body: '{"status":"accepted"}' })
+    })
+    await page.goto('/#/sair')
+    await expect(page.getByRole('heading', { level: 1, name: 'Não quero mais receber mensagens' })).toBeVisible()
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    const submit = page.getByRole('button', { name: 'Parar de receber mensagens' })
+    await expect(submit).toBeDisabled()
+    await page.getByLabel('Telefone com DDD').fill('(41) 99999-0000')
+    await page.mouse.move(0, 0)
+    await shot(page, testInfo, '24-sair-formulario', 'Página "Não quero mais receber mensagens" com o telefone preenchido')
+    await submit.click()
+    await expect(page.getByTestId('opt-out-done')).toContainText('Se este número estiver cadastrado')
+    expect(bodies).toEqual([{ phone: '(41) 99999-0000' }])
+    await shot(page, testInfo, '25-sair-confirmacao', 'Pedido para não receber mensagens: confirmação neutra')
+
+    // Same tab: the flow state is kept, so the person is back on the form.
+    await page.getByRole('link', { name: 'Voltar ao site' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Seu cadastro de doador' })).toBeVisible()
   })
 })

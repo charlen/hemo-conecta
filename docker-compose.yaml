@@ -10,7 +10,8 @@ services:
     ports:
       - "8051:80"
     environment:
-      VITE_API_URL: http://backend:8080
+      # Backend behind the same-origin proxy /api/ (nginx/default.conf). Private: never exposed.
+      HEMO_API_UPSTREAM: ${HEMO_API_UPSTREAM:-http://192.168.0.15:8052}
 
   front-dev:
     image: node:20-alpine
@@ -21,7 +22,8 @@ services:
     ports:
       - "5174:5173"
     environment:
-      VITE_API_URL: http://backend:8080
+      # Optional: full backend URL for the browser in dev (the backend must allow this origin).
+      VITE_API_BASE: ${VITE_API_BASE:-}
       NODE_ENV: development
     volumes:
       - .:/app
