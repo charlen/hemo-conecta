@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { formatDatePtBR, type Evaluation } from '../../domain/eligibility'
+import type { Evaluation } from '../../domain/eligibility'
 import { SHARE_MESSAGES, siteUrl, whatsappShareUrl } from '../../utils/share'
 import { Button } from '../atoms/Button'
 import { ButtonRow } from '../molecules/ButtonRow'
@@ -27,7 +27,9 @@ function WhatsAppIcon() {
 }
 
 /**
- * Shown when an answer means the person cannot donate now (temporary) or at all (permanent).
+ * Shown when an answer ends the journey without registration: `temporary` (under 16 or
+ * under 50 kg, no date can be known) or `permanent`. Deferrals with a date no longer land
+ * here; they go on to the registration form (Titan #936).
  * Instead of a dead end it invites the person to help another way: sharing the campaign and
  * referring someone via WhatsApp (Titan #935). It never restates the answer that caused the
  * interruption, which matters for the sensitive permanent-condition question.
@@ -59,18 +61,7 @@ export function ScreeningInterruption({ evaluation, onReview, onRestart }: Scree
           {evaluation.reason}
         </p>
 
-        {temporary && evaluation.returnDate && (
-          <div className="bg-[#dbeafe] border-[3px] border-[#2563eb] rounded-2xl p-6">
-            <p className="text-xl text-slate-800">Você poderá doar a partir de</p>
-            <p className="text-3xl md:text-4xl font-extrabold text-[#1e3a8a] mt-2" data-testid="return-date">
-              {formatDatePtBR(evaluation.returnDate)}
-            </p>
-            <p className="text-lg text-slate-700 mt-3 leading-relaxed">
-              Guarde essa data. Em breve você poderá pedir um lembrete para quando chegar o dia.
-            </p>
-          </div>
-        )}
-        {temporary && !evaluation.returnDate && (
+        {temporary && (
           <p className="text-xl text-slate-700 leading-relaxed">Quando puder, volte e faça a triagem de novo: vamos adorar ver você.</p>
         )}
 
