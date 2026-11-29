@@ -1,13 +1,22 @@
 import { createContext, ReactNode, useState } from 'react'
-import type { Answers } from '../domain/eligibility'
+import type { Answers, Deferral, IsoDate } from '../domain/eligibility'
+import type { Registration } from '../utils/registration'
 
 export type TriagemState = {
   answers: Answers
   /** Non-blocking notices collected during screening (e.g. guardian authorization). */
   notices: string[]
+  /** Reasons to wait collected by the screening (Titan #936). Empty when eligible now. */
+  deferrals: Deferral[]
+  /** Latest return date among the deferrals: available to donate from this day on. */
+  availableFrom?: IsoDate
+  /** Availability text for deferrals without a date (pregnancy). */
+  availabilityNote?: string
   nome?: string
   cepCidade?: string
   telefone?: string
+  /** Payload built when the registration is confirmed (no backend yet). */
+  registration?: Registration
 }
 
 export type FlowContextType = {
@@ -24,6 +33,9 @@ const FlowContext = createContext<FlowContextType | undefined>(undefined)
 const initialState: TriagemState = {
   answers: {},
   notices: [],
+  deferrals: [],
+  availableFrom: undefined,
+  availabilityNote: undefined,
   nome: undefined,
   cepCidade: undefined,
   telefone: undefined

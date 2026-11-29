@@ -10,6 +10,7 @@ import {
   evaluateAnswer,
   evaluateScreening,
   getQuestion,
+  interrupts,
   nextQuestion,
   previousQuestion,
   questions,
@@ -87,7 +88,9 @@ export function ScreeningPage() {
     const updated = { ...answers, [currentId]: value } as Answers
     setAnswers(updated)
     const evaluation = evaluateAnswer(currentId, updated, today)
-    if (evaluation.outcome !== 'eligible') {
+    // Deferrals (a date to wait for) do not stop the journey: they are collected and shown
+    // on the registration form. Only under 16, under 50 kg and permanent outcomes interrupt (Titan #936).
+    if (interrupts(evaluation.outcome)) {
       setInterruption(evaluation)
       return
     }
@@ -96,7 +99,14 @@ export function ScreeningPage() {
       goTo(next, updated)
       return
     }
-    updateTriagem({ answers: updated, notices: evaluateScreening(updated, today).notices })
+    const result = evaluateScreening(updated, today)
+    updateTriagem({
+      answers: updated,
+      notices: result.notices,
+      deferrals: result.deferrals,
+      availableFrom: result.availableFrom,
+      availabilityNote: result.availabilityNote
+    })
     nextStep()
   }
 
@@ -107,7 +117,7 @@ export function ScreeningPage() {
   }
 
   const handleRestart = () => {
-    updateTriagem({ answers: {}, notices: [] })
+    updateTriagem({ answers: {}, notices: [], deferrals: [], availableFrom: undefined, availabilityNote: undefined })
     goToStep(0)
   }
 

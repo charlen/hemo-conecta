@@ -95,3 +95,21 @@ Instrução por item, com exigência de verificar cada correção visual olhando
 - #934: `nginx/default.conf` + `scripts/check-nginx-headers.sh`; cabeçalhos conferidos com curl
 - #935: telas de interrupção acolhedoras com links wa.me, data de retorno em destaque e convite específico para 61+ sem doação anterior (capturas 09, 10, 15)
 - FLOW.md, AGENTS.md e CHANGELOG.md atualizados; lint, 72 testes unitários, build e 16 testes e2e (8 cenários x 2 projetos) sem erros
+
+---
+
+## Fase 6 - Cadastro sem barreiras e perguntas sem negação
+
+**O que foi pedido**
+Achado em produção: quem respondia "Sim" a "Você dormiu menos de 6 horas na última noite?" recebia "Pausa temporária… a partir de amanhã" e não conseguia se cadastrar. A landing cadastra para o hemocentro chamar depois; não é o dia da doação. #936 (história): tirar da triagem as condições do mesmo dia (sono, álcool, gripe/febre/Covid, dentista) e mostrá-las como dicas "No dia da doação" no cadastro; impedimentos temporários com data seguem para o cadastro com "Disponível para doar a partir de <data>" (a mais distante) e o payload guarda `availableFrom`; gestação sem data; só impedimentos definitivos encerram sem cadastro; decidir menor de 16 e menos de 50 kg de forma conservadora. #937 (bug): nenhuma pergunta sim/não em que "Sim" seja a resposta ruim por causa de negação; opções descritivas onde houver ambiguidade.
+
+**Como foi pedido**
+Instrução por item com o modelo de domínio sugerido (`eligible | deferred | permanent`, acumulando prazos), textos das dicas, regra de não inventar números (pontos incertos em "A confirmar com o hemocentro"), manter uma pergunta por tela, progresso monotônico "Pergunta N", estilos de opção selecionada e botão desabilitado, cenários e2e obrigatórios e conferência visual das capturas; branch `feat/cadastro-sem-barreiras`, commits com "Titan #936"/"Titan #937", sem push/merge/publicação da galeria.
+
+**O que foi entregue**
+- Domínio: desfechos `eligible | deferred | temporary | permanent`; `deferred` com `title`, `reason`, `availableFrom` ou `availabilityNote`; `evaluateScreening` acumula `deferrals` e devolve a data mais distante (`latestDate`); `interrupts` só para `temporary`/`permanent`; 17 perguntas (saíram flu, alcohol, poorSleep, dental); grávidas pulam parto/amamentação; `DONATION_DAY_TIPS` com fonte
+- Perguntas sim/não com opções descritivas e textos revisados (teste garante: nenhuma opção "Sim"/"Não" isolada, nenhuma negação na pergunta)
+- Cadastro ("Seu cadastro de doador"): caixa "Disponível para doar a partir de <data>" com "Por quê?", texto da gestação sem data, bloco "No dia da doação", payload via `buildRegistration` com `availableFrom`
+- Decisões: menor de 16 e menos de 50 kg continuam como pausa sem cadastro com convite (sem data possível; LGPD para menores de 16); gestação cadastra sem data
+- FLOW.md (nova árvore, desfechos, decisões, dicas, pontos a confirmar), AGENTS.md e CHANGELOG.md atualizados
+- Lint, 89 testes unitários, build e 22 testes e2e (11 cenários x 2 projetos, 18 capturas por projeto) sem erros

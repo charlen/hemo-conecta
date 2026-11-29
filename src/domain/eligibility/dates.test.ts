@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, addMonths, formatDatePtBR, isBefore, isIsoDate, toIsoDate } from './dates'
+import { addDays, addMonths, formatDatePtBR, isBefore, isIsoDate, latestDate, toIsoDate } from './dates'
 
 describe('dates', () => {
   it('validates ISO dates', () => {
@@ -35,5 +35,12 @@ describe('dates', () => {
   it('formats in pt-BR', () => {
     expect(formatDatePtBR('2027-06-15')).toBe('15 de junho de 2027')
     expect(formatDatePtBR('2027-01-01')).toBe('1 de janeiro de 2027')
+  })
+
+  it('latestDate picks the latest date, across months and years', () => {
+    expect(latestDate(['2026-12-31', '2027-03-10', '2027-02-01'])).toBe('2027-03-10')
+    expect(latestDate(['2027-01-09', '2026-12-31'])).toBe('2027-01-09')
+    expect(latestDate(['2026-12-02'])).toBe('2026-12-02')
+    expect(latestDate([])).toBeUndefined()
   })
 })

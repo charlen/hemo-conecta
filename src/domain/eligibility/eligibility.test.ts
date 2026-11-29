@@ -4,11 +4,15 @@ import {
   evaluateAnswer,
   evaluateScreening,
   getQuestion,
+  interrupts,
   nextQuestion,
   previousQuestion,
   questions,
   screeningProgress,
+  summarizeDeferrals,
   validateInput,
+  AFTER_PREGNANCY_NOTE,
+  DONATION_DAY_TIPS,
   type Answers,
   type QuestionId
 } from './index'
@@ -23,10 +27,6 @@ const eligibleMan: Answers = {
   age: 30,
   weight: 70,
   donatedBefore: false,
-  flu: 'no',
-  alcohol: false,
-  poorSleep: false,
-  dental: 'no',
   tattoo: false,
   surgery: false,
   transfusion: false,
@@ -77,7 +77,7 @@ describe('age (16–69)', () => {
   })
 
   it('under 16 has no return date (birthday unknown)', () => {
-    expect(evaluate('age', { age: 15 }).returnDate).toBeUndefined()
+    expect(evaluate('age', { age: 15 }).availableFrom).toBeUndefined()
   })
 })
 
@@ -113,51 +113,69 @@ describe('first donation and age 61–69', () => {
 })
 
 describe('donation interval (men 60 / women 90 days)', () => {
-  it('men: 59 days ago → temporary with return date; 60 days → eligible', () => {
+  it('men: 59 days ago → deferred with availableFrom; 60 days → eligible', () => {
     const r = evaluate('lastDonationDate', { sex: 'Masculino', lastDonationDate: '2026-10-03' })
-    expect(r).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-02' })
+    expect(r).toMatchObject({ outcome: 'deferred', title: 'Intervalo entre doações', availableFrom: '2026-12-02' })
     expect(evaluate('lastDonationDate', { sex: 'Masculino', lastDonationDate: '2026-10-02' }).outcome).toBe('eligible')
   })
 
-  it('women: 89 days ago → temporary; 90 days → eligible', () => {
+  it('women: 89 days ago → deferred; 90 days → eligible', () => {
     const r = evaluate('lastDonationDate', { sex: 'Feminino', lastDonationDate: '2026-09-03' })
-    expect(r).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-02' })
+    expect(r).toMatchObject({ outcome: 'deferred', availableFrom: '2026-12-02' })
     expect(r.reason).toMatch(/90 dias/)
     expect(evaluate('lastDonationDate', { sex: 'Feminino', lastDonationDate: '2026-09-02' }).outcome).toBe('eligible')
   })
 
   it('donation today gives return date in 60 days for men', () => {
-    expect(evaluate('lastDonationDate', { sex: 'Masculino', lastDonationDate: TODAY }).returnDate).toBe('2027-01-30')
+    expect(evaluate('lastDonationDate', { sex: 'Masculino', lastDonationDate: TODAY }).availableFrom).toBe('2027-01-30')
   })
 })
 
-describe('flu / fever / covid', () => {
-  it('no symptoms → eligible', () => {
-    expect(evaluate('flu', { flu: 'no' }).outcome).toBe('eligible')
+describe('same-day conditions are not asked (Titan #936)', () => {
+  const removed = ['flu', 'alcohol', 'poorSleep', 'dental']
+
+  it('no question about sleep, alcohol, flu symptoms or dental procedures', () => {
+    const ids: string[] = questions.map((q) => q.id)
+    for (const id of removed) expect(ids).not.toContain(id)
+    for (const q of questions) {
+      const text = `${q.text} ${q.help ?? ''}`
+      expect(text).not.toMatch(/dormiu|dormir|sono|alcoólica|gripe|resfriado|febre|covid|dentista|odontol/i)
+    }
   })
-  it('still symptomatic → temporary without date', () => {
-    const r = evaluate('flu', { flu: 'symptomatic' })
-    expect(r.outcome).toBe('temporary')
-    expect(r.returnDate).toBeUndefined()
+
+  it('a woman sees 17 questions, a first-time man 9', () => {
+    expect(questions).toHaveLength(17)
+    expect(applicableQuestions(eligibleMan)).toHaveLength(9)
   })
-  it('recovered → temporary, 10 days from today (conservative)', () => {
-    expect(evaluate('flu', { flu: 'recovered' })).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-11' })
+
+  it('they become donation-day tips with a source', () => {
+    const tips = DONATION_DAY_TIPS.map((t) => t.text).join(' ')
+    expect(tips).toMatch(/pelo menos 6 horas/)
+    expect(tips).toMatch(/bebida alcoólica nas 12 horas/)
+    expect(tips).toMatch(/alimentado/)
+    expect(tips).toMatch(/gripe, resfriado ou febre/)
+    expect(tips).toMatch(/documento oficial com foto/)
+    expect(tips).toMatch(/dentista.*avise na triagem do hemocentro/)
+    for (const tip of DONATION_DAY_TIPS) expect(tip.source.length).toBeGreaterThan(10)
   })
 })
 
-describe('same-day impediments', () => {
-  it('alcohol in the last 12h → come tomorrow', () => {
-    expect(evaluate('alcohol', { alcohol: true })).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-02' })
-    expect(evaluate('alcohol', { alcohol: false }).outcome).toBe('eligible')
+describe('yes/no wording (Titan #937)', () => {
+  it('no option is a bare "Sim" or "Não"', () => {
+    for (const q of questions.filter((q) => q.type === 'choice')) {
+      for (const o of q.options ?? []) expect(o.label).not.toMatch(/^(Sim|Não)$/)
+    }
   })
-  it('slept less than 6h → come tomorrow', () => {
-    expect(evaluate('poorSleep', { poorSleep: true })).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-02' })
-    expect(evaluate('poorSleep', { poorSleep: false }).outcome).toBe('eligible')
+
+  it('questions do not use negations that turn "Sim" into the bad answer', () => {
+    for (const q of questions) expect(q.text).not.toMatch(/\b(menos de|não|nunca|sem)\b/i)
   })
-  it('dental: simple → 1 day; invasive → 7 days; none → eligible', () => {
-    expect(evaluate('dental', { dental: 'simple' })).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-02' })
-    expect(evaluate('dental', { dental: 'invasive' })).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-08' })
-    expect(evaluate('dental', { dental: 'no' }).outcome).toBe('eligible')
+
+  it('every "yes" label starts with Sim and every "no" label with Não', () => {
+    for (const q of questions.filter((q) => q.options?.some((o) => typeof o.value === 'boolean'))) {
+      expect(q.options?.find((o) => o.value === true)?.label).toMatch(/^Sim/)
+      expect(q.options?.find((o) => o.value === false)?.label).toMatch(/^Não/)
+    }
   })
 })
 
@@ -169,42 +187,56 @@ describe('pregnancy, childbirth and breastfeeding (only Feminino)', () => {
     for (const id of femaleOnly) expect(ids).not.toContain(id)
   })
 
+  it('pregnant women skip the birth questions (already deferred without date)', () => {
+    const ids = applicableQuestions({ sex: 'Feminino', pregnant: true }).map((q) => q.id)
+    expect(ids).toContain('pregnant')
+    expect(ids).not.toContain('recentBirth')
+    expect(ids).not.toContain('birthDate')
+    expect(ids).not.toContain('breastfeeding')
+  })
+
   it('are asked to women; birth date and breastfeeding only after a recent birth', () => {
     expect(applicableQuestions({ sex: 'Feminino', recentBirth: 'no' }).map((q) => q.id)).toEqual(
       expect.not.arrayContaining(['birthDate', 'breastfeeding'])
     )
-    expect(applicableQuestions({ sex: 'Feminino', recentBirth: 'vaginal' }).map((q) => q.id)).toEqual(
+    expect(applicableQuestions({ sex: 'Feminino', pregnant: false, recentBirth: 'vaginal' }).map((q) => q.id)).toEqual(
       expect.arrayContaining(femaleOnly)
     )
   })
 
-  it('pregnant → temporary without date', () => {
+  it('pregnant → deferred without date, "after pregnancy and breastfeeding"', () => {
     const r = evaluate('pregnant', { sex: 'Feminino', pregnant: true })
-    expect(r.outcome).toBe('temporary')
-    expect(r.returnDate).toBeUndefined()
+    expect(r.outcome).toBe('deferred')
+    expect(r.availableFrom).toBeUndefined()
+    expect(r.availabilityNote).toBe(AFTER_PREGNANCY_NOTE)
+    expect(AFTER_PREGNANCY_NOTE).toMatch(/após a gestação e o período de amamentação — o hemocentro vai orientar/)
     expect(evaluate('pregnant', { sex: 'Feminino', pregnant: false }).outcome).toBe('eligible')
   })
 
   it('vaginal birth: 90 days', () => {
     expect(evaluate('birthDate', { recentBirth: 'vaginal', birthDate: '2026-09-03' })).toMatchObject({
-      outcome: 'temporary',
-      returnDate: '2026-12-02'
+      outcome: 'deferred',
+      availableFrom: '2026-12-02'
     })
     expect(evaluate('birthDate', { recentBirth: 'vaginal', birthDate: '2026-09-02' }).outcome).toBe('eligible')
   })
 
   it('cesarean: 180 days', () => {
     expect(evaluate('birthDate', { recentBirth: 'cesarean', birthDate: '2026-06-05' })).toMatchObject({
-      outcome: 'temporary',
-      returnDate: '2026-12-02'
+      outcome: 'deferred',
+      availableFrom: '2026-12-02'
     })
     expect(evaluate('birthDate', { recentBirth: 'cesarean', birthDate: '2026-06-04' }).outcome).toBe('eligible')
   })
 
+  it('breastfeeding without birth date → deferred without date', () => {
+    expect(evaluate('breastfeeding', { breastfeeding: true })).toMatchObject({ outcome: 'deferred', availabilityNote: AFTER_PREGNANCY_NOTE })
+  })
+
   it('breastfeeding: until the baby is 12 months old', () => {
     expect(evaluate('breastfeeding', { breastfeeding: true, birthDate: '2026-01-15' })).toMatchObject({
-      outcome: 'temporary',
-      returnDate: '2027-01-15'
+      outcome: 'deferred',
+      availableFrom: '2027-01-15'
     })
     expect(evaluate('breastfeeding', { breastfeeding: true, birthDate: '2025-12-01' }).outcome).toBe('eligible')
     expect(evaluate('breastfeeding', { breastfeeding: false, birthDate: '2026-11-01' }).outcome).toBe('eligible')
@@ -221,25 +253,25 @@ describe('12/6-month windows with return date', () => {
 
   it('tattoo/piercing: 12 months', () => {
     expect(evaluate('tattooDate', { tattoo: true, tattooDate: '2026-06-15' })).toMatchObject({
-      outcome: 'temporary',
-      returnDate: '2027-06-15'
+      outcome: 'deferred',
+      availableFrom: '2027-06-15'
     })
-    expect(evaluate('tattooDate', { tattoo: true, tattooDate: '2025-12-02' }).returnDate).toBe('2026-12-02')
+    expect(evaluate('tattooDate', { tattoo: true, tattooDate: '2025-12-02' }).availableFrom).toBe('2026-12-02')
     expect(evaluate('tattooDate', { tattoo: true, tattooDate: '2025-12-01' }).outcome).toBe('eligible')
   })
 
   it('surgery: 6 months', () => {
     expect(evaluate('surgeryDate', { surgery: true, surgeryDate: '2026-06-02' })).toMatchObject({
-      outcome: 'temporary',
-      returnDate: '2026-12-02'
+      outcome: 'deferred',
+      availableFrom: '2026-12-02'
     })
     expect(evaluate('surgeryDate', { surgery: true, surgeryDate: '2026-06-01' }).outcome).toBe('eligible')
   })
 
   it('transfusion: 12 months', () => {
     expect(evaluate('transfusionDate', { transfusion: true, transfusionDate: '2026-03-10' })).toMatchObject({
-      outcome: 'temporary',
-      returnDate: '2027-03-10'
+      outcome: 'deferred',
+      availableFrom: '2027-03-10'
     })
     expect(evaluate('transfusionDate', { transfusion: true, transfusionDate: '2025-11-30' }).outcome).toBe('eligible')
   })
@@ -252,9 +284,9 @@ describe('12/6-month windows with return date', () => {
 })
 
 describe('malaria travel', () => {
-  it('→ temporary 30 days from today, asking to confirm with the hemocentro', () => {
+  it('→ deferred 30 days from today, asking to confirm with the hemocentro', () => {
     const r = evaluate('malariaTravel', { malariaTravel: true })
-    expect(r).toMatchObject({ outcome: 'temporary', returnDate: '2026-12-31' })
+    expect(r).toMatchObject({ outcome: 'deferred', availableFrom: '2026-12-31' })
     expect(r.reason).toMatch(/hemocentro/)
     expect(evaluate('malariaTravel', { malariaTravel: false }).outcome).toBe('eligible')
   })
@@ -264,7 +296,7 @@ describe('definitive impediments', () => {
   it('yes → permanent, no return date', () => {
     const r = evaluate('permanentCondition', { permanentCondition: true })
     expect(r.outcome).toBe('permanent')
-    expect(r.returnDate).toBeUndefined()
+    expect(r.availableFrom).toBeUndefined()
     expect(evaluate('permanentCondition', { permanentCondition: false }).outcome).toBe('eligible')
   })
 
@@ -299,13 +331,19 @@ describe('invitation to help another way', () => {
 })
 
 describe('evaluateScreening', () => {
-  it('eligible man passes', () => {
-    expect(evaluateScreening(eligibleMan, TODAY)).toMatchObject({ outcome: 'eligible', notices: [] })
+  it('eligible man passes, without deferrals', () => {
+    expect(evaluateScreening(eligibleMan, TODAY)).toMatchObject({ outcome: 'eligible', notices: [], deferrals: [] })
+    expect(evaluateScreening(eligibleMan, TODAY).availableFrom).toBeUndefined()
   })
 
-  it('stops at the first non-eligible answer', () => {
+  it('stops at the first interrupting answer (under 50 kg)', () => {
     const r = evaluateScreening({ ...eligibleMan, weight: 45, permanentCondition: true }, TODAY)
     expect(r).toMatchObject({ outcome: 'temporary', questionId: 'weight' })
+  })
+
+  it('a deferral does not hide a later permanent condition', () => {
+    const r = evaluateScreening({ ...eligibleMan, malariaTravel: true, permanentCondition: true }, TODAY)
+    expect(r).toMatchObject({ outcome: 'permanent', questionId: 'permanentCondition' })
   })
 
   it('collects notices for 17-year-olds', () => {
@@ -316,21 +354,123 @@ describe('evaluateScreening', () => {
     const r = evaluateScreening({ ...eligibleMan, pregnant: true }, TODAY)
     expect(r.outcome).toBe('eligible')
   })
+
+  it('one deferral (last donation 30 days ago) → deferred, available from its date', () => {
+    const r = evaluateScreening({ ...eligibleMan, donatedBefore: true, lastDonationDate: '2026-11-01' }, TODAY)
+    expect(r).toMatchObject({ outcome: 'deferred', availableFrom: '2026-12-31' })
+    expect(r.deferrals).toHaveLength(1)
+    expect(r.deferrals[0]).toMatchObject({ questionId: 'lastDonationDate', title: 'Intervalo entre doações' })
+  })
+
+  it('accumulates deferrals instead of interrupting; available from the latest date', () => {
+    const r = evaluateScreening(
+      {
+        ...eligibleMan,
+        donatedBefore: true,
+        lastDonationDate: '2026-11-01', // → 2026-12-31
+        tattoo: true,
+        tattooDate: '2026-03-10', // → 2027-03-10 (latest)
+        surgery: true,
+        surgeryDate: '2026-08-01', // → 2027-02-01
+        malariaTravel: true // → 2026-12-31
+      },
+      TODAY
+    )
+    expect(r.outcome).toBe('deferred')
+    expect(r.deferrals.map((d) => d.questionId)).toEqual(['lastDonationDate', 'tattooDate', 'surgeryDate', 'malariaTravel'])
+    expect(r.availableFrom).toBe('2027-03-10')
+    expect(r.availabilityNote).toBeUndefined()
+  })
+
+  it('deferrals already over do not count', () => {
+    const r = evaluateScreening({ ...eligibleMan, tattoo: true, tattooDate: '2025-01-01' }, TODAY)
+    expect(r.outcome).toBe('eligible')
+  })
+
+  it('pregnancy: deferred without date, with the after-pregnancy note', () => {
+    const woman: Answers = { ...eligibleMan, sex: 'Feminino', pregnant: true, tattoo: true, tattooDate: '2026-06-15' }
+    const r = evaluateScreening(woman, TODAY)
+    expect(r.outcome).toBe('deferred')
+    expect(r.availableFrom).toBeUndefined()
+    expect(r.availabilityNote).toBe(AFTER_PREGNANCY_NOTE)
+    expect(r.deferrals.map((d) => d.questionId)).toEqual(['pregnant', 'tattooDate'])
+  })
+
+  it('under 16 and 70+ still interrupt', () => {
+    expect(evaluateScreening({ ...eligibleMan, age: 15 }, TODAY).outcome).toBe('temporary')
+    expect(evaluateScreening({ ...eligibleMan, age: 70 }, TODAY).outcome).toBe('permanent')
+    expect(evaluateScreening({ ...eligibleMan, age: 65 }, TODAY).outcome).toBe('permanent')
+  })
+})
+
+describe('outcomes', () => {
+  it('only temporary (under 16, under 50 kg) and permanent interrupt the journey', () => {
+    expect(interrupts('eligible')).toBe(false)
+    expect(interrupts('deferred')).toBe(false)
+    expect(interrupts('temporary')).toBe(true)
+    expect(interrupts('permanent')).toBe(true)
+  })
+
+  it('every dated rule defers instead of interrupting', () => {
+    const cases: [QuestionId, Answers][] = [
+      ['lastDonationDate', { sex: 'Masculino', lastDonationDate: TODAY }],
+      ['birthDate', { recentBirth: 'cesarean', birthDate: TODAY }],
+      ['breastfeeding', { breastfeeding: true, birthDate: TODAY }],
+      ['tattooDate', { tattooDate: TODAY }],
+      ['surgeryDate', { surgeryDate: TODAY }],
+      ['transfusionDate', { transfusionDate: TODAY }],
+      ['malariaTravel', { malariaTravel: true }],
+      ['pregnant', { pregnant: true }]
+    ]
+    for (const [id, answers] of cases) {
+      const r = evaluate(id, answers)
+      expect(r.outcome).toBe('deferred')
+      expect(r.title).toBeTruthy()
+      expect(r.availableFrom ?? r.availabilityNote).toBeTruthy()
+    }
+  })
+})
+
+describe('summarizeDeferrals', () => {
+  it('picks the latest date', () => {
+    expect(
+      summarizeDeferrals([
+        { questionId: 'tattooDate', title: 'a', reason: 'a', availableFrom: '2027-01-02' },
+        { questionId: 'surgeryDate', title: 'b', reason: 'b', availableFrom: '2027-05-01' },
+        { questionId: 'malariaTravel', title: 'c', reason: 'c', availableFrom: '2026-12-31' }
+      ])
+    ).toEqual({ availableFrom: '2027-05-01' })
+  })
+
+  it('an open-ended deferral wins over dates', () => {
+    expect(
+      summarizeDeferrals([
+        { questionId: 'tattooDate', title: 'a', reason: 'a', availableFrom: '2027-01-02' },
+        { questionId: 'pregnant', title: 'b', reason: 'b', availabilityNote: AFTER_PREGNANCY_NOTE }
+      ])
+    ).toEqual({ availabilityNote: AFTER_PREGNANCY_NOTE })
+  })
+
+  it('no deferrals → nothing', () => {
+    expect(summarizeDeferrals([])).toEqual({ availableFrom: undefined })
+  })
 })
 
 describe('navigation', () => {
   it('walks the applicable list', () => {
     expect(nextQuestion('sex', {})?.id).toBe('age')
-    expect(nextQuestion('donatedBefore', { donatedBefore: false })?.id).toBe('flu')
-    expect(nextQuestion('dental', { sex: 'Masculino' })?.id).toBe('tattoo')
+    expect(nextQuestion('donatedBefore', { donatedBefore: false })?.id).toBe('pregnant')
+    expect(nextQuestion('donatedBefore', { sex: 'Masculino', donatedBefore: false })?.id).toBe('tattoo')
+    expect(nextQuestion('lastDonationDate', { sex: 'Masculino' })?.id).toBe('tattoo')
+    expect(nextQuestion('pregnant', { sex: 'Feminino', pregnant: true })?.id).toBe('tattoo')
     expect(nextQuestion('permanentCondition', {})).toBeUndefined()
-    expect(previousQuestion('flu', { donatedBefore: false })?.id).toBe('donatedBefore')
+    expect(previousQuestion('tattoo', { sex: 'Masculino', donatedBefore: false })?.id).toBe('donatedBefore')
     expect(previousQuestion('sex', {})).toBeUndefined()
   })
 
   it('women answer every question; first-time men answer fewer', () => {
     expect(applicableQuestions({ sex: 'Feminino' })).toHaveLength(questions.length)
-    expect(applicableQuestions(eligibleMan).length).toBe(13)
+    expect(applicableQuestions(eligibleMan).length).toBe(9)
   })
 })
 
@@ -387,7 +527,7 @@ describe('validateInput', () => {
 
   it('choices: must be one of the options', () => {
     expect(validateInput(getQuestion('sex'), 'Feminino', TODAY)).toBeNull()
-    expect(validateInput(getQuestion('alcohol'), false, TODAY)).toBeNull()
+    expect(validateInput(getQuestion('donatedBefore'), false, TODAY)).toBeNull()
     expect(validateInput(getQuestion('sex'), 'Outro', TODAY)).not.toBeNull()
   })
 })

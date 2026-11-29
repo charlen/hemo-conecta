@@ -60,3 +60,8 @@ export function formatDatePtBR(iso: IsoDate): string {
     timeZone: 'UTC'
   }).format(toUtc(iso))
 }
+
+/** Latest of the given dates, or undefined for an empty list. */
+export function latestDate(dates: readonly IsoDate[]): IsoDate | undefined {
+  return dates.reduce<IsoDate | undefined>((latest, d) => (latest === undefined || isBefore(latest, d) ? d : latest), undefined)
+}
