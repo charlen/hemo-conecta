@@ -34,9 +34,19 @@ O cadastro é enviado para `/api/v1/donors` na **mesma origem**; o nginx da imag
 |---|---|---|---|
 | `HEMO_API_UPSTREAM` | contêiner (início) | `http://192.168.0.15:8052` | destino do proxy `/api/` (`scheme://host:porta`, sem caminho) |
 | `VITE_API_BASE` | build/dev | vazio | URL completa do backend só para desenvolvimento (a origem do dev precisa estar no CORS do backend) |
+| `VITE_METRICS_ENABLED` | build | ligado | `false`/`0`/`off` desliga o contador de conversão (`POST /api/v1/metrics/events`, Titan #817) |
 
 **`ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing** (o backend recusa com 403 POST de
 outra origem, mesmo pelo proxy). Hoje: `https://hemo-conecta.zoryuz.com,http://192.168.0.15:8051`.
 
 `npm run check:nginx` builda a imagem e confere os cabeçalhos de cache e o proxy `/api/` (contra um upstream
 de teste descartável, upstream fora do ar → 502 `no-store`, e o upstream padrão renderizado do template).
+
+## Métricas de conversão (backend a implementar)
+A landing envia eventos anônimos de funil para `POST /api/v1/metrics/events` com o corpo `{ "event", "step"?, "ts" }`
+(sem cookies, ids nem dados pessoais) e ignora qualquer falha enquanto o endpoint não existe. Contrato completo,
+lista de eventos e o que o backend não deve guardar: `FLOW.md`, "Métricas de conversão".
+
+## SEO e acessibilidade
+- Meta tags, Open Graph (`public/og-image.png`, gerada por `scripts/og/generate.mjs`), `robots.txt` e `sitemap.xml`: `FLOW.md`, "SEO e compartilhamento"
+- Checklist WCAG 2.2 AA: `docs/acessibilidade-wcag22.md`; axe-core no e2e (`e2e/acessibilidade.spec.ts`)

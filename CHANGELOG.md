@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Added
+- SEO e compartilhamento (Titan #817): título/descrição pt-BR, canonical `https://hemo-conecta.zoryuz.com/`, `theme-color`, favicon SVG, `apple-touch-icon.png`, Open Graph e Twitter card com `public/og-image.png` (1200x630, gerada de `hero.jpeg` por `scripts/og/generate.mjs`), JSON-LD `WebSite`/`Organization`/`WebPage`, `robots.txt` e `sitemap.xml`; título da aba por tela
+- Métricas de conversão sem rastreador de terceiros nem dados pessoais (Titan #817): `src/services/metrics.ts` com `track(event, step?)` → `POST /api/v1/metrics/events` `{event, step?, ts}` por `sendBeacon` com fallback `fetch` (sem cookies, `ts` truncado ao minuto), falhas ignoradas (endpoint ainda não existe), flag `VITE_METRICS_ENABLED`; eventos de funil da boas-vindas ao `#/sair`; contrato para o backend em FLOW.md (9 testes unitários, 119 no total)
+- Acessibilidade WCAG 2.2 AA (Titan #811): `docs/acessibilidade-wcag22.md` (checklist por princípio com status), `@axe-core/playwright` 4.14.1 no e2e em 10 telas/estados, e2e de teclado (triagem completa até o cadastro), skip link e movimento reduzido; átomo `SkipLink`
+- e2e: `acessibilidade.spec.ts` e `seo-metricas.spec.ts` (29 cenários x 2 projetos = 58 testes, 2 pulados no WebKit; 29 capturas no desktop e 27 no celular)
 - Campo opcional "Tipo sanguíneo (se souber)" no cadastro (Titan #815): O-, O+, A-, A+, B-, B+, AB-, AB+ e "Não sei" (padrão), no estilo das opções da triagem em grade de 4 por linha, com a explicação "Ajuda o hemocentro a chamar você quando seu tipo estiver em falta."; enviado como `blood_type` só com um dos 8 valores e omitido com "Não sei"; 422 em `blood_type` vira erro no próprio campo; "Como usamos seus dados" cita o tipo sanguíneo e o consentimento passa para `2026-11-29-v2`
 - Átomo `OptionButton` (opção com check, extraído de `ScreeningQuestion`) e molécula `BloodTypeField`; testes unitários de `blood_type` presente/omitido/fora da lista e do mapeamento 422 (110 testes); e2e com tipo escolhido, "Não sei" omitindo o campo, 422 inline e envio de "O-" (18 cenários x 2 projetos = 36 testes, 27 capturas por projeto)
 - Envio do cadastro ao `hemo-conecta-backend` (Titan #857): `src/services/donorApi.ts` com `buildDonorPayload` (contrato exato: `name`, `phone`, `location`, `available_from`/`availability_note`, `triage {sex, age, donated_before, deferrals[{reason_code, until}]}`, `consent`, `website`; nunca `permanentCondition`), `registerDonor` e `optOut`; 422 vira erro inline por campo, 429 e rede/5xx viram mensagens amigáveis (20 testes unitários)
@@ -54,6 +58,11 @@
 - `src/mocks/eligibility.ts` (substituído pelo módulo de domínio) e placeholder `src/utils/math.ts`/`math.test.ts`
 
 ### Fixed
+- Contraste do rodapé "Versão MVP" da boas-vindas (slate-400 → slate-600), única violação séria do axe (Titan #811)
+- Sem landmarks: agora `header`/`aside` + `main` em todas as telas e link "Pular para o conteúdo" (Titan #811)
+- Ordem dos títulos: pergunta e interrupção passam a `h2` (convite `h3`); painel lateral sem `h2` duplicado (Titan #811)
+- Anel de foco com contraste ≥ 3:1 (`#1d4ed8` com afastamento) em botões, opções, campos e links; campos da triagem ganharam anel de foco (Titan #811)
+- Animações e transições respeitam `prefers-reduced-motion`; confirmação do `#/sair` recebe foco; dica do botão "Confirmar cadastro" ligada por `aria-describedby` (Titan #811)
 - "Você dormiu menos de 6 horas na última noite?": "Sim" (resposta ruim por causa da negação) mandava a pessoa embora com "Você poderá doar a partir de amanhã" e sem cadastro; a pergunta saiu da triagem e virou dica do dia da doação (Titan #936, #937)
 - Opção selecionada quase indistinguível: agora borda 3px `#2563eb`, fundo `#dbeafe`, texto azul-escuro em negrito e ícone de check; não selecionada neutra com círculo vazio (Titan #930)
 - Contador "Pergunta 1 de 21" → "2 de 17": agora só "Pergunta N" (Titan #931)

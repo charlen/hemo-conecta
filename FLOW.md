@@ -140,6 +140,47 @@ Rota por hash, sem dependência nova. Telefone com DDD → `POST /api/v1/donors/
 - **`ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing**: o backend recusa (403) POST com `Origin` fora da lista, mesmo vindo pelo proxy. Hoje: `https://hemo-conecta.zoryuz.com,http://192.168.0.15:8051`. Um novo domínio exige atualizar essa variável no backend
 - `CF-Connecting-IP` pode ser forjado por quem acessa a porta 8051 direto (sem Cloudflare); só afeta o rate limit, como documentado no backend
 
+## Métricas de conversão (Titan #817)
+Contador de funil **sem rastreador de terceiros, sem cookies, sem ids e sem dados pessoais** (LGPD). Cliente em `src/services/metrics.ts` (`track(event, step?)`); desligável no build com `VITE_METRICS_ENABLED=false` (padrão: ligado).
+
+**Contrato para o backend** (o endpoint ainda **não existe**; o cliente ignora 404, 5xx e falhas de rede):
+
+`POST /api/v1/metrics/events` (mesma origem, pelo proxy `/api/`), `Content-Type: application/json`, corpo:
+
+```json
+{ "event": "triage_question", "step": 3, "ts": "2026-12-01T13:07:00.000Z" }
+```
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `event` | string | um de `page_view`, `start_triage`, `triage_question`, `deferred`, `temporary`, `permanent`, `registration_submitted`, `registration_success`, `share_click`, `opt_out` |
+| `step` | inteiro ≥ 1, opcional | só em `triage_question`: número da pergunta ("Pergunta N") |
+| `ts` | string ISO 8601 UTC | relógio do aparelho **truncado ao minuto** |
+
+| Evento | Quando |
+|---|---|
+| `page_view` | carregamento da página (uma vez) |
+| `start_triage` | clique em "Iniciar triagem" |
+| `triage_question` + `step` | pergunta N exibida (uma vez por N enquanto a triagem está aberta) |
+| `deferred` | triagem concluída com ao menos um prazo de espera |
+| `temporary` / `permanent` | interrupção (menor de 16/menos de 50 kg / impedimento definitivo) |
+| `registration_submitted` / `registration_success` | envio do cadastro / resposta 2xx |
+| `share_click` | "Compartilhar no WhatsApp" ou "Indicar alguém" |
+| `opt_out` | pedido de `#/sair` aceito (2xx) |
+
+- Envio por `navigator.sendBeacon` (Blob `application/json`); se o navegador recusar, `fetch` com `keepalive`, `credentials: 'omit'`, `cache: 'no-store'` e `referrerPolicy: 'no-referrer'`
+- **O backend deve**: responder `204` (ou `202`) sem corpo; aceitar só os três campos (rejeitar extras com 400) e os eventos da lista; **não guardar IP, User-Agent, cookies nem cabeçalhos** (agregar contagens por evento/step/dia é suficiente); aplicar rate limit por IP só em memória; corpo pequeno (o proxy já limita a 16 KB)
+- Nunca enviar respostas da triagem, nome, telefone, local, tipo sanguíneo ou qualquer identificador. Novo evento? Atualize esta tabela e o backend
+
+## SEO e compartilhamento (Titan #817)
+- `index.html`: título e descrição pt-BR, `canonical` `https://hemo-conecta.zoryuz.com/`, `theme-color`, favicon SVG, `apple-touch-icon.png`, Open Graph/Twitter (`summary_large_image`) e JSON-LD `WebSite` + `Organization` + `WebPage` (sem alegações médicas)
+- `public/og-image.png` (1200x630) é gerada de `public/hero.jpeg` + `scripts/og/og-image.html` por `scripts/og/generate.mjs` (Chromium do Playwright em Docker; comando no cabeçalho do script), que também gera `apple-touch-icon.png` do `favicon.svg`. Mudou o texto? Regere e faça commit do PNG
+- `public/robots.txt` (bloqueia `/api/`) e `public/sitemap.xml` (só a raiz; `#/sair` é rota por hash e não entra)
+- O título da aba muda por tela (`<título> | Hemo Conecta`) e volta ao título da página inicial na boas-vindas
+
+## Acessibilidade (Titan #811)
+Checklist WCAG 2.2 AA com status por item em `docs/acessibilidade-wcag22.md`. axe-core roda no e2e (`e2e/acessibilidade.spec.ts`) e falha com violação séria ou crítica.
+
 ## Mensagens de interrupção
 Quem não pode doar recebe um convite para ajudar de outro jeito, não um beco sem saída. Título da página: **"Você ainda pode salvar vidas"** (subtítulo "Obrigado por responder com sinceridade").
 - **Pausa sem cadastro** (menor de 16, menos de 50 kg): selo "Pausa temporária", título "Sua doação só precisa esperar um pouco", a regra (`reason`) e convite para voltar e refazer a triagem. Prazos com data não chegam mais a esta tela (vão para o cadastro).
