@@ -43,7 +43,7 @@ export const perguntasTriagem: Pergunta[] = [
     tipo: 'number',
     validar: (v) => {
       const peso = Number(v);
-      const valido = peso > 50;
+      const valido = peso >= 50;
       return {
         valido,
         motivo: valido ? undefined : 'O peso mínimo para doação é 50 kg, para garantir a segurança do doador.'
