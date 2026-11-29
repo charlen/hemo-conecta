@@ -419,6 +419,9 @@ test.describe('Envio do cadastro (API simulada)', () => {
     await expect(consent).not.toBeChecked()
     await expect(submit).toBeDisabled()
     await expect(page.getByTestId('data-use')).toContainText('responda SAIR no WhatsApp')
+    await expect(page.getByTestId('data-use')).toContainText('tipo sanguíneo (se você informar)')
+    // Blood type is optional (Titan #815): "Não sei" starts selected and is not sent.
+    await expect(page.getByRole('button', { name: 'Não sei', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await consent.check()
     await expect(submit).toBeEnabled()
     await page.mouse.move(0, 0)
@@ -437,10 +440,11 @@ test.describe('Envio do cadastro (API simulada)', () => {
       phone: '(41) 99999-0000',
       location: 'Centro, Curitiba',
       triage: { sex: 'Masculino', age: 30, donated_before: false, deferrals: [] },
-      consent: { whatsapp_contact: true, text_version: '2026-11-29-v1', accepted_at: TODAY.toISOString() },
+      consent: { whatsapp_contact: true, text_version: '2026-11-29-v2', accepted_at: TODAY.toISOString() },
       website: ''
     })
     expect(JSON.stringify(requests[0])).not.toMatch(/permanent|weight/i)
+    expect(requests[0]).not.toHaveProperty('blood_type')
 
     const success = page.getByTestId('registration-success')
     await expect(success).toContainText('vai chamar você pelo WhatsApp')
@@ -449,6 +453,61 @@ test.describe('Envio do cadastro (API simulada)', () => {
     await expect(page.getByLabel('Nome completo')).toHaveCount(0)
     await expectShareLinksOnly(page)
     await shot(page, testInfo, '21-cadastro-recebido', 'Cadastro recebido: próximos passos, dicas do dia da doação e convite para compartilhar')
+  })
+
+  test('tipo sanguíneo: o tipo escolhido vai como blood_type; "Não sei" omite o campo', async ({ page }, testInfo) => {
+    await reachForm(page)
+    const requests = await mockRegister(page, 422, {
+      error: 'validation_failed',
+      fields: { blood_type: 'tipo sanguíneo inválido' }
+    })
+    await fillContact(page)
+    const group = page.getByRole('group', { name: 'Tipo sanguíneo (se souber)' })
+    await expect(group).toHaveAccessibleDescription(/chamar você quando seu tipo estiver em falta/)
+    const buttons = group.getByRole('button')
+    await expect(buttons).toHaveText(['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+', 'Não sei'].map((t) => new RegExp(`^${t.replace('+', '\\+')}`)))
+    const naoSei = group.getByRole('button', { name: 'Não sei', exact: true })
+    const abPos = group.getByRole('button', { name: 'AB+ (AB positivo)', exact: true })
+    await expect(naoSei).toHaveAttribute('aria-pressed', 'true')
+
+    // Same selected style as the screening options.
+    await abPos.click()
+    await expect(abPos).toHaveAttribute('aria-pressed', 'true')
+    await expect(abPos).toHaveCSS('border-top-color', 'rgb(37, 99, 235)')
+    await expect(abPos).toHaveCSS('background-color', 'rgb(219, 234, 254)')
+    await expect(naoSei).toHaveAttribute('aria-pressed', 'false')
+    await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
+    await page.mouse.move(0, 0)
+    await shot(page, testInfo, '26-tipo-sanguineo-selecionado', 'Cadastro com o tipo sanguíneo AB+ selecionado (campo opcional)')
+
+    // 422 on blood_type: inline error on the field, focus on the group.
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+    await expect(page.getByTestId('form-error')).toHaveText('Confira os campos destacados em vermelho.')
+    await expect(group).toHaveAccessibleDescription(/Tipo sanguíneo inválido/)
+    await expect(group).toBeFocused()
+    expect(requests[0].blood_type).toBe('AB+')
+    await shot(page, testInfo, '27-erro-tipo-sanguineo', 'Erro do servidor (422) no tipo sanguíneo mostrado no próprio campo')
+
+    // Choosing again clears the error; "Não sei" omits the field.
+    await naoSei.click()
+    await expect(group).not.toHaveAccessibleDescription(/inválido/)
+    await page.unroute('**/api/v1/donors')
+    const accepted = await mockRegister(page, 201)
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cadastro recebido!' })).toBeVisible()
+    expect(accepted).toHaveLength(1)
+    expect(accepted[0]).not.toHaveProperty('blood_type')
+  })
+
+  test('tipo sanguíneo O- é enviado exatamente como "O-"', async ({ page }) => {
+    await reachForm(page)
+    const requests = await mockRegister(page, 201)
+    await fillContact(page)
+    await page.getByRole('button', { name: 'O- (O negativo)', exact: true }).click()
+    await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
+    await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cadastro recebido!' })).toBeVisible()
+    expect(requests[0]).toMatchObject({ name: 'Maria da Silva', location: 'Centro, Curitiba', blood_type: 'O-' })
   })
 
   test('422: mensagens do servidor aparecem em cada campo', async ({ page }, testInfo) => {

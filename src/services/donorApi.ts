@@ -11,7 +11,7 @@ import type { Answers, Deferral, IsoDate, QuestionId, Sex } from '../domain/elig
 export const API_BASE: string = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
 
 /** Version id of the consent text shown on the form; sent as `consent.text_version`. */
-export const CONSENT_TEXT_VERSION = '2026-11-29-v1'
+export const CONSENT_TEXT_VERSION = '2026-11-29-v2'
 
 /** Consent text shown next to the checkbox (version {@link CONSENT_TEXT_VERSION}). */
 export const CONSENT_TEXT =
@@ -36,11 +36,24 @@ export const DEFERRAL_REASON_CODES: readonly QuestionId[] = [
   'malariaTravel'
 ]
 
+/**
+ * ABO/Rh blood types the backend accepts as `blood_type` (Titan #815), in the order shown
+ * on the form. Any other value is a 422; "Não sei" is not a value: the field is omitted.
+ */
+export const BLOOD_TYPES = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'] as const
+export type BloodType = (typeof BLOOD_TYPES)[number]
+
+export function isBloodType(value: unknown): value is BloodType {
+  return typeof value === 'string' && (BLOOD_TYPES as readonly string[]).includes(value)
+}
+
 /** Exact body of `POST /api/v1/donors` (the backend rejects unknown fields at any level). */
 export type DonorPayload = {
   name: string
   phone: string
   location: string
+  /** Optional; omitted when the person does not know it ("Não sei"). */
+  blood_type?: BloodType
   available_from?: IsoDate
   availability_note?: string
   triage: {
@@ -62,6 +75,8 @@ export type DonorPayloadInput = {
   nome: string
   cepCidade: string
   telefone: string
+  /** Undefined = "Não sei". */
+  bloodType?: BloodType
   answers: Answers
   deferrals: Deferral[]
   availableFrom?: IsoDate
@@ -79,6 +94,7 @@ export function buildDonorPayload(input: DonorPayloadInput): DonorPayload {
     name: input.nome.trim(),
     phone: input.telefone.trim(),
     location: input.cepCidade.trim(),
+    ...(isBloodType(input.bloodType) ? { blood_type: input.bloodType } : {}),
     triage: {
       sex: answers.sex,
       age: answers.age === undefined ? undefined : Math.trunc(answers.age),
@@ -100,13 +116,14 @@ export function buildDonorPayload(input: DonorPayloadInput): DonorPayload {
 }
 
 /** Form fields that can show a server message inline. */
-export type FormField = 'nome' | 'telefone' | 'cepCidade' | 'consent'
+export type FormField = 'nome' | 'telefone' | 'cepCidade' | 'bloodType' | 'consent'
 
 /** Backend field (dot notation) → form field. Anything else is a general error. */
 const FIELD_MAP: Record<string, FormField> = {
   name: 'nome',
   phone: 'telefone',
   location: 'cepCidade',
+  blood_type: 'bloodType',
   consent: 'consent',
   'consent.whatsapp_contact': 'consent',
   'consent.text_version': 'consent',

@@ -12,8 +12,9 @@ export function DataUseNotice() {
       </h3>
       <ul className="space-y-3 text-lg text-slate-800 leading-relaxed list-disc pl-6">
         <li>
-          <span className="font-bold">O que guardamos:</span> nome, telefone, local (CEP ou bairro/cidade), a partir de
-          quando você pode doar e um resumo da triagem (sexo, idade, se já doou e os prazos de espera).
+          <span className="font-bold">O que guardamos:</span> nome, telefone, local (CEP ou bairro/cidade), seu tipo
+          sanguíneo (se você informar), a partir de quando você pode doar e um resumo da triagem (sexo, idade, se já doou
+          e os prazos de espera).
         </li>
         <li>
           <span className="font-bold">Para quê:</span> só para o hemocentro convidar você a doar sangue pelo WhatsApp.

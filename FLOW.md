@@ -88,8 +88,9 @@ Um homem que doa pela primeira vez responde 9 perguntas; uma mulher que já doou
 ## Cadastro
 Elegíveis e adiados chegam ao cadastro (avisos não bloqueantes aparecem acima das dicas):
 - Nome completo, CEP ou Bairro/Cidade e Telefone com DDD (WhatsApp), com rótulos visíveis
-- **Autorização de contato (Titan #816)**, obrigatória e desmarcada por padrão: "Autorizo o hemocentro a entrar em contato comigo pelo WhatsApp sobre doação de sangue. Posso cancelar quando quiser." Versão do texto: `CONSENT_TEXT_VERSION = "2026-11-29-v1"` (mudou o texto ou o "Como usamos seus dados"? crie uma nova versão)
-- **Como usamos seus dados**: o que guardamos (nome, telefone, local, a partir de quando pode doar e resumo da triagem: sexo, idade, se já doou e os prazos de espera), para quê (convite para doar pelo WhatsApp), como cancelar (responder SAIR no WhatsApp ou a página `#/sair`) e que respostas sobre condições definitivas não são enviadas nem guardadas
+- **Tipo sanguíneo (se souber) (Titan #815)**, opcional: O-, O+, A-, A+, B-, B+, AB-, AB+ e "Não sei" (padrão, já marcado), no mesmo estilo das opções da triagem (borda azul, fundo azul-claro, check), 4 por linha no desktop e no celular (no celular o check fica acima do rótulo) e "Não sei" ocupando a linha toda. Explicação: "Ajuda o hemocentro a chamar você quando seu tipo estiver em falta." Leitores de tela ouvem "AB+ (AB positivo)". "Não sei" não envia nada: o campo `blood_type` é omitido
+- **Autorização de contato (Titan #816)**, obrigatória e desmarcada por padrão: "Autorizo o hemocentro a entrar em contato comigo pelo WhatsApp sobre doação de sangue. Posso cancelar quando quiser." Versão do texto: `CONSENT_TEXT_VERSION = "2026-11-29-v2"` (v2: "Como usamos seus dados" passou a citar o tipo sanguíneo, Titan #815) (mudou o texto ou o "Como usamos seus dados"? crie uma nova versão)
+- **Como usamos seus dados**: o que guardamos (nome, telefone, local, tipo sanguíneo se informado, a partir de quando pode doar e resumo da triagem: sexo, idade, se já doou e os prazos de espera), para quê (convite para doar pelo WhatsApp), como cancelar (responder SAIR no WhatsApp ou a página `#/sair`) e que respostas sobre condições definitivas não são enviadas nem guardadas
 - Campo honeypot `website` escondido (fora da tela, `aria-hidden`, `tabIndex -1`, `autocomplete=off`)
 - "Confirmar cadastro" fica desabilitado até nome, local, telefone e autorização; durante o envio mostra "Enviando cadastro…" e não aceita um segundo clique
 
@@ -101,6 +102,7 @@ Elegíveis e adiados chegam ao cadastro (avisos não bloqueantes aparecem acima 
   "name": "Maria da Silva",
   "phone": "(41) 99999-0000",
   "location": "Centro, Curitiba",
+  "blood_type": "O-",
   "available_from": "2027-03-10",
   "triage": {
     "sex": "Feminino",
@@ -112,19 +114,20 @@ Elegíveis e adiados chegam ao cadastro (avisos não bloqueantes aparecem acima 
       { "reason_code": "malariaTravel", "until": "2026-12-31" }
     ]
   },
-  "consent": { "whatsapp_contact": true, "text_version": "2026-11-29-v1", "accepted_at": "2026-12-01T13:00:00.000Z" },
+  "consent": { "whatsapp_contact": true, "text_version": "2026-11-29-v2", "accepted_at": "2026-12-01T13:00:00.000Z" },
   "website": ""
 }
 ```
 
 - `reason_code` = id da pergunta que gerou o prazo; `until` = data a partir da qual pode doar (`AAAA-MM-DD`). Gestação: `{ "reason_code": "pregnant" }` sem `until`, `availability_note` no lugar de `available_from`
 - **Nunca enviados**: a resposta de `permanentCondition` (filtrada mesmo se aparecer), peso, datas brutas das respostas e avisos
+- `blood_type` (Titan #815): opcional, exatamente um de `"O-"`, `"O+"`, `"A-"`, `"A+"`, `"B-"`, `"B+"`, `"AB-"`, `"AB+"`; **omitido** com "Não sei" (nunca `null` nem vazio); `buildDonorPayload` descarta qualquer valor fora dessa lista. O backend responde 422 para outros valores
 - `accepted_at` = momento do envio (ISO, relógio do aparelho)
 
 | Resposta | O que a pessoa vê |
 |---|---|
 | `201` / `200` | Tela "Cadastro recebido!": o hemocentro vai chamar pelo WhatsApp no número informado (e "a partir de <data>" quando houver), "O que acontece agora", dicas do dia da doação e convite para compartilhar/indicar |
-| `422` | Mensagem do servidor embaixo de cada campo (`name`→Nome, `phone`→Telefone, `location`→Local, `consent.*`→autorização), campo em vermelho com `aria-invalid`, foco no primeiro; aviso geral "Confira os campos destacados em vermelho." Erros de `triage.*`/datas: "Algumas respostas da triagem não puderam ser enviadas. Volte, confira as respostas e tente de novo." |
+| `422` | Mensagem do servidor embaixo de cada campo (`name`→Nome, `phone`→Telefone, `location`→Local, `blood_type`→Tipo sanguíneo (grupo com borda vermelha e foco no grupo), `consent.*`→autorização), campo em vermelho com `aria-invalid`, foco no primeiro; aviso geral "Confira os campos destacados em vermelho." Erros de `triage.*`/datas: "Algumas respostas da triagem não puderam ser enviadas. Volte, confira as respostas e tente de novo." |
 | `429` | "Muitas tentativas seguidas. Tente de novo em instantes." |
 | rede, `5xx`, `400`/`403`/`413` | "Não conseguimos enviar agora. Verifique sua internet e tente de novo em alguns instantes." |
 
