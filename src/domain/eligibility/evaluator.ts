@@ -1,6 +1,6 @@
-import { isBefore, isIsoDate, type IsoDate } from './dates'
+import { isBefore, isIsoDate, latestDate, type IsoDate } from './dates'
 import { questions } from './questions'
-import type { Answers, Evaluation, Question, QuestionId } from './types'
+import type { Answers, Deferral, Evaluation, Outcome, Question, QuestionId } from './types'
 
 export function getQuestion(id: QuestionId): Question {
   const question = questions.find((q) => q.id === id)
@@ -44,25 +44,76 @@ export function evaluateAnswer(id: QuestionId, answers: Answers, today: IsoDate)
   return getQuestion(id).evaluate(answers, today)
 }
 
-export type ScreeningResult = Evaluation & {
-  /** Question that interrupted the screening, when not eligible. */
+/**
+ * Whether an outcome ends the journey without registration. Only `temporary` (under 16,
+ * under 50 kg) and `permanent` do; `deferred` goes on to the registration form (Titan #936).
+ */
+export function interrupts(outcome: Outcome): boolean {
+  return outcome === 'temporary' || outcome === 'permanent'
+}
+
+export type ScreeningResult = {
+  /** `eligible`, `deferred` (registers with a date), or the interrupting `temporary`/`permanent`. */
+  outcome: Outcome
+  /** Explanation of the interruption; empty otherwise (deferrals carry their own reasons). */
+  reason: string
+  invitation?: string
+  /** Question that interrupted the screening, when it was interrupted. */
   questionId?: QuestionId
   /** Every non-blocking notice collected along the way. */
   notices: string[]
+  /** Every reason to wait, in screening order. */
+  deferrals: Deferral[]
+  /**
+   * Latest date among the deferrals: the person can donate from this day on. Undefined when
+   * there is no deferral or when one has no date (pregnancy), see `availabilityNote`.
+   */
+  availableFrom?: IsoDate
+  /** Availability text when a deferral has no date (pregnancy). */
+  availabilityNote?: string
 }
 
-/** Evaluates all applicable answered questions; stops at the first non-eligible one. */
+/** Turns the deferrals into the availability shown on the registration form. */
+export function summarizeDeferrals(deferrals: readonly Deferral[]): Pick<ScreeningResult, 'availableFrom' | 'availabilityNote'> {
+  const openEnded = deferrals.find((d) => d.availableFrom === undefined)
+  if (openEnded) return { availabilityNote: openEnded.availabilityNote }
+  return { availableFrom: latestDate(deferrals.map((d) => d.availableFrom as IsoDate)) }
+}
+
+/**
+ * Evaluates all applicable answered questions. Deferrals are accumulated (the person still
+ * registers, available from the latest date); only `temporary` and `permanent` outcomes
+ * stop the evaluation, at the first one found.
+ */
 export function evaluateScreening(answers: Answers, today: IsoDate): ScreeningResult {
   const notices: string[] = []
+  const deferrals: Deferral[] = []
   for (const question of applicableQuestions(answers)) {
     if (answers[question.id] === undefined) continue
     const evaluation = question.evaluate(answers, today)
-    if (evaluation.outcome !== 'eligible') {
-      return { ...evaluation, questionId: question.id, notices }
+    if (interrupts(evaluation.outcome)) {
+      return {
+        outcome: evaluation.outcome,
+        reason: evaluation.reason,
+        invitation: evaluation.invitation,
+        questionId: question.id,
+        notices,
+        deferrals
+      }
+    }
+    if (evaluation.outcome === 'deferred') {
+      deferrals.push({
+        questionId: question.id,
+        title: evaluation.title ?? '',
+        reason: evaluation.reason,
+        availableFrom: evaluation.availableFrom,
+        availabilityNote: evaluation.availabilityNote
+      })
     }
     if (evaluation.notice) notices.push(evaluation.notice)
   }
-  return { outcome: 'eligible', reason: '', notices }
+  if (deferrals.length === 0) return { outcome: 'eligible', reason: '', notices, deferrals }
+  return { outcome: 'deferred', reason: '', notices, deferrals, ...summarizeDeferrals(deferrals) }
 }
 
 /**
