@@ -30,11 +30,16 @@ src/
       dates.ts       datas ISO puras e formatação pt-BR
       *.test.ts      testes vitest de cada regra e limite
   hooks/         useFlow
+  utils/         share.ts (links wa.me e mensagens de convite) + teste
   pages/         WelcomePage, ScreeningPage, ResultPage
   styles/        tokens.css
   index.css      Tailwind entry
   App.tsx
   main.tsx
+nginx/
+  default.conf     nginx da imagem: index.html/fallback SPA no-cache, /assets/ imutável (porta 80)
+scripts/
+  check-nginx-headers.sh  builda a imagem, sobe contêiner descartável e confere Cache-Control
 e2e/
   triagem.spec.ts  Playwright (desktop 1440x900 e iPhone 13)
   shots/           capturas geradas (ignoradas no git): <desktop|mobile>/NN-nome.png + NN-nome.png.title
@@ -46,7 +51,8 @@ e2e/
 - `npm run lint`      → ESLint
 - `npm test`          → testes unitários (vitest, apenas `src/`)
 - `npm run e2e`       → Playwright local (requer navegadores instalados)
-- `npm run e2e:shots` → Playwright na imagem Docker `mcr.microsoft.com/playwright:v1.65.1-noble`, gera `e2e/shots/`
+- `npm run e2e:shots` → Playwright na imagem Docker `mcr.microsoft.com/playwright:v1.65.1-noble`, gera `e2e/shots/` (substitui `node_modules` do host; rode `npm ci` depois)
+- `npm run check:nginx` → builda a imagem de produção e confere os cabeçalhos Cache-Control com curl
 
 ## Fluxo de trabalho
 - Fluxo guiado por `FlowContext` e `useFlow` para admissão de doadores
@@ -59,7 +65,11 @@ e2e/
 - Avisos não bloqueantes (ex.: 16–17 anos) aparecem na pergunta e no `ResultPage`
 - **Coleta de dados apenas após aprovação total**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD
 - Páginas seguem `HeroPageTemplate` com layout fluido duas colunas
-- Cores: usar valores explícitos (`#2563eb`, `border-[#2563eb]`); a classe `primary` do `tailwind.config.js` não é gerada pelo Tailwind 4
+- Cores: usar valores explícitos (`#2563eb`, `border-[#2563eb]`); a classe `primary` do `tailwind.config.js` não é gerada pelo Tailwind 4. Nunca usar `style` inline para cor de botão (anula as variantes `disabled:`/`hover:`)
+- Estados visuais precisam ser inequívocos: opção selecionada com borda 3px `#2563eb`, fundo `#dbeafe`, negrito e check; botões desabilitados cinza com `cursor-not-allowed`
+- Progresso da triagem: "Pergunta N" sem total e barra via `screeningProgress` (ver FLOW.md)
+- Telas de interrupção convidam a ajudar de outro jeito (WhatsApp); nunca repetir a resposta sensível
+- Capturas e2e usam `animations: 'disabled'` para registrar o estado final (sem transições pela metade)
 
 ## Governança de artefatos
 - Após cada pedido/entrega, atualizar `AGENTS.md`, `CHANGELOG.md` e `AI_USAGE.md`

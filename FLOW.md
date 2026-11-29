@@ -19,6 +19,11 @@ A triagem do Hemo Conecta é uma **pré-triagem informativa**. A triagem clínic
 - Cada resposta é avaliada para `{ outcome: 'eligible' | 'temporary' | 'permanent', reason, returnDate?, notice? }`.
 - `returnDate` = primeiro dia em que a pessoa pode doar (ISO), exibido em pt-BR ("31 de dezembro de 2026").
 - Perguntas condicionais (`appliesTo`) aparecem a menos que uma resposta anterior as descarte.
+- `invitation` (opcional) substitui o convite padrão da tela de interrupção (ex.: 61+ sem doação anterior).
+
+## Progresso
+- O contador mostra apenas **"Pergunta N"** (N = perguntas já respondidas + 1). Não há total: ele mudaria conforme perguntas condicionais entram ou saem ("1 de 21" e depois "2 de 17"), e qualquer estimativa poderia enganar.
+- A barra (`role="progressbar"`) cobre a jornada inteira: passo 2 (triagem) vai de 33% a 66% e o passo 3 (cadastro) é 100%. Dentro da triagem, `screeningProgress(id)` = posição da pergunta na ordem fixa completa ÷ 21. Ela só avança enquanto a pessoa segue (pula à frente quando perguntas não se aplicam) e só recua com "Voltar".
 
 ## Árvore de decisão
 
@@ -58,8 +63,11 @@ Se todas as etapas forem aprovadas (avisos não bloqueantes aparecem no topo):
 Consentimento LGPD e envio do cadastro estão fora deste escopo (Titan 816/857).
 
 ## Mensagens de interrupção
-- **Temporário**: selo "Impedimento temporário", título "Por enquanto, a sua doação precisa esperar", motivo, caixa "Você poderá doar a partir de <data pt-BR>" quando há data, e convite para voltar.
-- **Definitivo**: selo "Impedimento definitivo", título "Neste caso, a doação de sangue não é possível", motivo sem julgamento e convite para ajudar de outras formas (incentivar outras pessoas a doar).
+Quem não pode doar recebe um convite para ajudar de outro jeito, não um beco sem saída. Título da página: **"Você ainda pode salvar vidas"** (subtítulo "Obrigado por responder com sinceridade").
+- **Temporário**: selo "Pausa temporária", título "Sua doação só precisa esperar um pouco", a regra em uma frase (`reason`), caixa em destaque "Você poderá doar a partir de <data pt-BR>" com "Guarde essa data. Em breve você poderá pedir um lembrete para quando chegar o dia." (só texto; nenhum dado é coletado). Sem data: convite para voltar e refazer a triagem.
+- **Definitivo**: selo "Outra forma de ajudar", título "Sua vontade de ajudar já faz diferença" e a regra em uma frase, sem tom de recusa. Para a pergunta sensível de impedimentos definitivos a mensagem **não repete nem revela a condição**.
+- **Convite para ajudar** (ambos): "Uma doação pode salvar até quatro vidas..." e dois links para o WhatsApp (`https://wa.me/?text=...`, nova aba) com mensagem pt-BR pré-preenchida e a URL do site (`window.location.origin`): "Compartilhar no WhatsApp" (campanha) e "Indicar alguém" (indicação pessoal). Textos em `src/utils/share.ts`.
+- **61+ que nunca doou**: "Familiares e amigos de 16 a 60 anos podem fazer a primeira doação: convide alguém, a sua indicação também salva vidas." **70+**: "Familiares e amigos de 16 a 69 anos podem doar..."
 - Ações: "Corrigir resposta" (volta à pergunta) e "Voltar ao início".
 
 ## Gancho futuro: lembrete por WhatsApp

@@ -77,7 +77,8 @@ export const questions: Question[] = [
       if (age > MAX_AGE) {
         return {
           outcome: 'permanent',
-          reason: `A doação de sangue é permitida até os ${MAX_AGE} anos, para proteger a sua saúde.`
+          reason: `A doação de sangue é permitida até os ${MAX_AGE} anos, para proteger a sua saúde.`,
+          invitation: `Familiares e amigos de ${MIN_AGE} a ${MAX_AGE} anos podem doar: convide alguém, a sua indicação também salva vidas.`
         }
       }
       if (age < ADULT_AGE) {
@@ -116,7 +117,8 @@ export const questions: Question[] = [
       if (donatedBefore === false && age !== undefined && age > FIRST_DONATION_MAX_AGE) {
         return {
           outcome: 'permanent',
-          reason: `A primeira doação de sangue precisa acontecer até os ${FIRST_DONATION_MAX_AGE} anos. Depois dessa idade, só pode continuar doando quem já doou antes.`
+          reason: `A primeira doação de sangue precisa acontecer até os ${FIRST_DONATION_MAX_AGE} anos; depois disso, só continua doando quem já doou antes.`,
+          invitation: `Familiares e amigos de ${MIN_AGE} a ${FIRST_DONATION_MAX_AGE} anos podem fazer a primeira doação: convide alguém, a sua indicação também salva vidas.`
         }
       }
       return ELIGIBLE
@@ -379,7 +381,7 @@ export const questions: Question[] = [
       permanentCondition
         ? {
             outcome: 'permanent',
-            reason: 'Nessas situações a doação de sangue não é indicada, para proteger quem recebe. Isso não é um julgamento sobre você: obrigado pela sinceridade.'
+            reason: 'Para proteger quem recebe o sangue, a doação não é indicada no seu caso, e isso não é um julgamento sobre você.'
           }
         : ELIGIBLE
   }

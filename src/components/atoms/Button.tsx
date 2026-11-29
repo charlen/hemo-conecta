@@ -4,17 +4,21 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: 'primary' | 'secondary'
 }
 
+/*
+ * Colors use explicit arbitrary values: the `primary` color from tailwind.config.js
+ * is not loaded by Tailwind 4 (no @config), so `bg-primary` would not be generated.
+ * Disabled buttons get a neutral, flat look and a not-allowed cursor (Titan #933).
+ */
+const base =
+  'appearance-none px-8 py-4 text-xl font-semibold rounded-2xl transition-all min-h-[56px] shadow-sm focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 disabled:cursor-not-allowed disabled:shadow-none disabled:active:scale-100'
+
+const variants = {
+  primary:
+    'bg-[#2563eb] text-white border-0 hover:bg-[#1d4ed8] active:scale-[0.98] disabled:bg-slate-200 disabled:text-slate-500 disabled:hover:bg-slate-200',
+  secondary:
+    'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:hover:bg-slate-100'
+} as const
+
 export function Button({ variant = 'secondary', className = '', ...props }: ButtonProps) {
-  const base = 'appearance-none px-8 py-4 text-xl font-semibold rounded-2xl transition-all min-h-[56px] shadow-sm'
-  const isPrimary = variant === 'primary'
-  const variantClass = isPrimary
-    ? 'text-white hover:brightness-95 active:scale-[0.98] border-0'
-    : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
-  return (
-    <button
-      className={`${base} ${variantClass} ${className}`}
-      style={isPrimary ? { backgroundColor: '#2563eb' } : undefined}
-      {...props}
-    />
-  )
+  return <button className={`${base} ${variants[variant]} ${className}`} {...props} />
 }

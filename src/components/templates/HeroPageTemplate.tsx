@@ -6,10 +6,12 @@ type HeroPageTemplateProps = {
   total: number
   title: string
   subtitle?: string
+  /** Fraction (0 to 1) of the current step already done; see StepTemplate. */
+  stepProgress?: number
   children: ReactNode
 }
 
-export function HeroPageTemplate({ step, total, title, subtitle, children }: HeroPageTemplateProps) {
+export function HeroPageTemplate({ step, total, title, subtitle, stepProgress, children }: HeroPageTemplateProps) {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
       {/* Painel visual esquerdo - ocupa tela toda */}
@@ -33,7 +35,7 @@ export function HeroPageTemplate({ step, total, title, subtitle, children }: Her
       {/* Conteúdo direito ocupando todo o espaço */}
       <div className="flex-1 bg-white min-h-screen flex flex-col">
         <div className="flex-1 p-8 md:p-12 lg:p-16">
-          <StepTemplate step={step} total={total} title={title}>
+          <StepTemplate step={step} total={total} title={title} stepProgress={stepProgress}>
             <div className="space-y-8 h-full flex flex-col">
               {children}
             </div>

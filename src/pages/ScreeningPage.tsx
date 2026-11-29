@@ -13,6 +13,7 @@ import {
   nextQuestion,
   previousQuestion,
   questions,
+  screeningProgress,
   toIsoDate,
   validateInput,
   type Answers,
@@ -49,8 +50,11 @@ export function ScreeningPage() {
   const firstRender = useRef(true)
 
   const question = getQuestion(currentId)
-  const applicable = applicableQuestions(answers)
-  const position = applicable.findIndex((q) => q.id === currentId) + 1
+  // Questions before the current one are already answered, so this number never changes
+  // for a given question. No total is shown: it would change as answers open or skip
+  // follow-up questions ("1 de 21" then "2 de 17"). The bar shows how much is left (Titan #931).
+  const position = applicableQuestions(answers).findIndex((q) => q.id === currentId) + 1
+  const stepProgress = screeningProgress(currentId)
 
   useEffect(() => {
     if (firstRender.current) {
@@ -109,7 +113,13 @@ export function ScreeningPage() {
 
   if (interruption) {
     return (
-      <HeroPageTemplate step={2} total={3} title="Triagem interrompida" subtitle="Obrigado por responder com sinceridade">
+      <HeroPageTemplate
+        step={2}
+        total={3}
+        stepProgress={stepProgress}
+        title="Você ainda pode salvar vidas"
+        subtitle="Obrigado por responder com sinceridade"
+      >
         <ScreeningInterruption
           evaluation={interruption}
           onReview={() => {
@@ -123,10 +133,10 @@ export function ScreeningPage() {
   }
 
   return (
-    <HeroPageTemplate step={2} total={3} title="Triagem" subtitle="Responda com calma, uma pergunta por vez">
+    <HeroPageTemplate step={2} total={3} stepProgress={stepProgress} title="Triagem" subtitle="Responda com calma, uma pergunta por vez">
       <div className="space-y-8 h-full flex flex-col flex-1">
         <p className="text-slate-600 text-xl">
-          Pergunta {position} de {applicable.length}
+          Pergunta {position}
         </p>
         <form
           noValidate

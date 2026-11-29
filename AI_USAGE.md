@@ -77,3 +77,21 @@ Instrução detalhada por item, com regras mínimas (idade 16–69 com aviso par
 - Playwright 1.65.1 (desktop 1440x900 e iPhone 13), 5 cenários x 2 projetos, 12 capturas por projeto, script `npm run e2e:shots` via Docker
 - FLOW.md com árvore completa, fontes, "A confirmar com o hemocentro" e gancho de lembrete por WhatsApp; AGENTS.md e CHANGELOG.md atualizados
 - Lint, testes unitários, build (com `tsc --noEmit`) e e2e validados sem erros
+
+---
+
+## Fase 5 - Usabilidade da triagem (achados no site publicado)
+
+**O que foi pedido**
+Corrigir problemas encontrados usando o site publicado (Titan Tasks): #930 opção selecionada quase indistinguível; #931 contador com total que pula ("1 de 21" → "2 de 17"); #932 barra de progresso parada em ~66%; #933 "Continuar" desabilitado igual ao habilitado; #934 nginx sem Cache-Control (index.html antigo após deploy); #935 (história) quem não pode doar recebe convite para ajudar de outra forma em vez de um beco sem saída.
+
+**Como foi pedido**
+Instrução por item, com exigência de verificar cada correção visual olhando as capturas (não só atributos ARIA), conferir que as classes Tailwind existem no build, manter a porta do contêiner, conferir cabeçalhos com curl em contêiner descartável, não coletar dados nem revelar a condição sensível; branch `fix/triagem-usabilidade`, commits com "Titan #NNN", sem push/merge/publicação da galeria.
+
+**O que foi entregue**
+- Causa do #930: a borda existia no CSS, mas border-2 + bg-blue-50 + transition-colors deixavam o estado sutil (e capturas tiradas logo após o clique saíam no meio da transição). Novo estado: borda 3px, fundo #dbeafe, negrito, check; classes conferidas no CSS gerado e nas capturas 02/14
+- Causa do #933: cor do primário via `style` inline anulava `disabled:`; agora classes com variantes disabled (captura 13)
+- #931/#932: "Pergunta N" sem total e `screeningProgress` pela ordem fixa das perguntas (monotônico, só recua com Voltar)
+- #934: `nginx/default.conf` + `scripts/check-nginx-headers.sh`; cabeçalhos conferidos com curl
+- #935: telas de interrupção acolhedoras com links wa.me, data de retorno em destaque e convite específico para 61+ sem doação anterior (capturas 09, 10, 15)
+- FLOW.md, AGENTS.md e CHANGELOG.md atualizados; lint, 72 testes unitários, build e 16 testes e2e (8 cenários x 2 projetos) sem erros
