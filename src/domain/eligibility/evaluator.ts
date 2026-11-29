@@ -117,23 +117,47 @@ export function evaluateScreening(answers: Answers, today: IsoDate): ScreeningRe
 }
 
 /**
- * Validates a raw input value for a question. Returns an error message (pt-BR)
- * or null when the value is acceptable.
+ * Validates a raw input value for a question. Returns an error message (pt-BR) that says
+ * what is wrong and how to fix it (Nielsen heuristic 9, Titan #948), or null when the value
+ * is acceptable.
  */
 export function validateInput(question: Question, value: unknown, today: IsoDate): string | null {
-  if (value === undefined || value === null || value === '') return 'Responda para continuar.'
+  if (value === undefined || value === null || value === '') {
+    if (question.type === 'choice') return 'Nenhuma opção escolhida: toque em uma das opções acima para continuar.'
+    if (question.type === 'date') return 'Data em branco: informe dia, mês e ano (se não lembrar o dia exato, use uma data aproximada).'
+    return `Campo em branco: digite ${question.unit === 'kg' ? 'o seu peso em quilos, por exemplo 70' : 'a sua idade em anos, por exemplo 30'}.`
+  }
   if (question.type === 'number') {
-    if (typeof value !== 'number' || !Number.isFinite(value)) return 'Informe um número.'
-    if (question.integer && !Number.isInteger(value)) return 'Informe um número inteiro.'
-    if (question.min !== undefined && value < question.min) return `Informe um valor a partir de ${question.min}.`
-    if (question.max !== undefined && value > question.max) return `Informe um valor até ${question.max}.`
+    const example = question.unit === 'kg' ? '70 ou 62,5' : '30'
+    if (typeof value !== 'number' || !Number.isFinite(value)) return `Use só números, sem letras ou símbolos. Por exemplo: ${example}.`
+    if (question.integer && !Number.isInteger(value)) return 'Informe um número inteiro, sem vírgula. Por exemplo: 30.'
+    if ((question.min !== undefined && value < question.min) || (question.max !== undefined && value > question.max)) {
+      return `O valor ${String(value).replace('.', ',')} está fora do esperado: informe um número entre ${question.min ?? 0} e ${question.max ?? ''}${question.unit ? ` ${question.unit}` : ''}.`
+    }
     return null
   }
   if (question.type === 'date') {
-    if (!isIsoDate(value)) return 'Informe uma data válida.'
-    if (isBefore(today, value)) return 'A data não pode estar no futuro.'
+    if (!isIsoDate(value)) return 'Data incompleta ou inexistente: confira o dia, o mês e o ano.'
+    if (isBefore(today, value)) return 'A data está no futuro: informe uma data até hoje.'
     return null
   }
   const options = question.options ?? []
-  return options.some((o) => o.value === value) ? null : 'Escolha uma das opções.'
+  return options.some((o) => o.value === value) ? null : 'Escolha uma das opções acima para continuar.'
+}
+
+/**
+ * First applicable question without an answer after `currentId`, or undefined when every
+ * remaining question is already answered. Used after "Alterar" in the answer summary
+ * (Titan #948): the person only sees the questions the new answer opened.
+ */
+export function nextUnansweredQuestion(currentId: QuestionId, answers: Answers): Question | undefined {
+  const list = applicableQuestions(answers)
+  const index = list.findIndex((q) => q.id === currentId)
+  return list.slice(index + 1).find((q) => answers[q.id] === undefined)
+}
+
+/** Last applicable question (where "Voltar" from the registration form lands). */
+export function lastQuestion(answers: Answers): Question {
+  const list = applicableQuestions(answers)
+  return list[list.length - 1]
 }

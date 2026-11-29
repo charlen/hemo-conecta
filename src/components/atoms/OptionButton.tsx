@@ -38,20 +38,34 @@ export function OptionMark({ selected, compact = false }: { selected: boolean; c
 type OptionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'aria-pressed'> & {
   selected: boolean
   size?: keyof typeof sizes
+  /**
+   * Keyboard shortcut ("1", "2"...) shown as a key cap on screens with a keyboard (md+) and
+   * exposed by `aria-keyshortcuts` (Nielsen heuristic 7, Titan #948).
+   */
+  shortcut?: string
 }
 
 /** Toggle-style choice (`aria-pressed`) with the check mark, as in the screening. */
-export function OptionButton({ selected, size = 'regular', className = '', children, ...props }: OptionButtonProps) {
+export function OptionButton({ selected, size = 'regular', shortcut, className = '', children, ...props }: OptionButtonProps) {
   return (
     <button
       type="button"
       aria-pressed={selected}
+      aria-keyshortcuts={shortcut}
       data-selected={selected}
       className={`${base} ${sizes[size]} ${selected ? selectedClass : idleClass} ${className}`}
       {...props}
     >
       <OptionMark selected={selected} compact={size === 'compact'} />
       <span>{children}</span>
+      {shortcut && (
+        <kbd
+          aria-hidden="true"
+          className="hidden md:inline-flex ml-auto items-center justify-center min-w-9 h-9 px-2 rounded-lg border-2 border-slate-400 bg-white text-lg font-bold text-slate-700 font-sans"
+        >
+          {shortcut}
+        </kbd>
+      )}
     </button>
   )
 }

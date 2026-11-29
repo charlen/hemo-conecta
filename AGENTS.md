@@ -17,23 +17,25 @@ Ver `PRINCIPLES.md` para modo de trabalho, qualidade e governança.
 ```
 src/
   components/
-    atoms/        Button, Container, SkipLink ("Pular para o conteúdo" → foca `<main id="conteudo">`, Titan #811), OptionButton (opção com check e aria-pressed: `regular` na triagem, `compact` em grade)
-    molecules/    BloodTypeField (tipo sanguíneo opcional, Titan #815), ButtonRow, ShareLinks (wa.me), TextField (rótulo + erro inline), DataUseNotice ("Como usamos seus dados")
-    organisms/    ScreeningQuestion, ScreeningInterruption, RegistrationSuccess
+    atoms/        Button (forwardRef) + LinkButton (ação secundária em texto, ex.: "Recomeçar"), Container, SkipLink ("Pular para o conteúdo" → foca `<main id="conteudo">`, Titan #811), OptionButton (opção com check e aria-pressed: `regular` na triagem, `compact` em grade; `shortcut` mostra a tecla em `<kbd>` md+ e `aria-keyshortcuts`)
+    molecules/    BloodTypeField (tipo sanguíneo opcional, Titan #815), ButtonRow, ConfirmDialog (`<dialog>` modal, `role="alertdialog"`, foco na opção segura, Esc cancela), HelpLink (→ `#/ajuda`), ShareLinks (wa.me), TextField (rótulo + dica + erro inline, `tour` = data-tour), DataUseNotice ("Como usamos seus dados")
+    organisms/    ScreeningQuestion ("Por que perguntamos isso?", dica de atalhos), ScreeningInterruption, RegistrationSuccess, AnswerSummary ("Suas respostas da triagem" com "Alterar")
     templates/    HeroPageTemplate, StepTemplate (step/total opcionais: sem contador/barra fora da jornada)
-  contexts/      FlowContext (respostas tipadas + avisos + dados de contato)
+  contexts/      FlowContext (respostas tipadas + avisos + dados de contato; `resume`/`editing`/`entry`, `jump`, `restart`, `mountKey`)
   domain/
     eligibility/ regras puras de elegibilidade (sem React)
       types.ts       Answers, Question, Evaluation { outcome: eligible|deferred|temporary|permanent, title?, availableFrom?, availabilityNote?, notice?, invitation? }, Deferral
       questions.ts   17 perguntas, condições (appliesTo) e regras com fonte
       evaluator.ts   evaluateAnswer, evaluateScreening (acumula deferrals), interrupts, summarizeDeferrals, navegação, validateInput
       donationDay.ts DONATION_DAY_TIPS: dicas "No dia da doação" com fonte
+      summary.ts     answerSummary/formatAnswer (resumo do cadastro) e sourceLabel (fonte por extenso)
       dates.ts       datas ISO puras, latestDate e formatação pt-BR
       *.test.ts      testes vitest de cada regra e limite
-  hooks/         useFlow, useHashRoute (rota por hash, OPT_OUT_HASH = '#/sair')
+  hooks/         useFlow, useHashRoute (rota por hash, OPT_OUT_HASH = '#/sair', HELP_HASH = '#/ajuda')
+  presentation/  modo apresentação (Titan #948): session.ts (token → `{exp}` em sessionStorage), PresentationContext, PresentationGatePage (`#/apresentacao?t=`), PresentationLayer (botões flutuantes), HeuristicsTour (motor do tour), tourSteps.ts (passos em dados), tourScreens.ts (telas com respostas fictícias) + testes
   services/      metrics.ts: track(event, step?) contador de funil sem PII (Titan #817) + testes; donorApi.ts: buildDonorPayload, registerDonor, optOut, CONSENT_TEXT(_VERSION), mapeamento de erros + testes
-  utils/         share.ts (links wa.me e mensagens de convite) + testes
-  pages/         WelcomePage, ScreeningPage, ResultPage (cadastro + envio + sucesso), OptOutPage (#/sair)
+  utils/         share.ts (links wa.me e mensagens de convite), masks.ts (telefone, CEP, checagens do contato) + testes
+  pages/         WelcomePage, ScreeningPage, ResultPage (cadastro + envio + sucesso), OptOutPage (#/sair), HelpPage (#/ajuda)
   vite-env.d.ts  tipos de import.meta.env (VITE_API_BASE, VITE_METRICS_ENABLED)
   styles/        tokens.css
   index.css      Tailwind entry
@@ -44,6 +46,7 @@ nginx/
 public/          hero.jpeg, og-image.png (1200x630), favicon.svg, apple-touch-icon.png, robots.txt, sitemap.xml
 docs/
   acessibilidade-wcag22.md  checklist WCAG 2.2 AA com status por item (Titan #811)
+  heuristicas-nielsen.md    auditoria das 10 heurísticas de Nielsen com status e lacunas (Titan #948)
 scripts/
   og/              og-image.html + generate.mjs: regera og-image.png e apple-touch-icon.png (Playwright em Docker)
   check-nginx-headers.sh  builda a imagem, sobe contêineres descartáveis (upstream de teste) e confere Cache-Control e o proxy /api/
@@ -51,6 +54,9 @@ e2e/
   triagem.spec.ts  Playwright (desktop 1440x900 e iPhone 13)
   acessibilidade.spec.ts  axe-core (WCAG 2.2 AA) nas telas-chave, teclado, skip link, movimento reduzido
   seo-metricas.spec.ts    meta tags/OG/JSON-LD, robots/sitemap e funil de métricas sem PII
+  heuristicas.spec.ts     ajuda, atalhos, erros, Recomeçar, resumo/Alterar, máscaras (Titan #948)
+  apresentacao.spec.ts    modo apresentação e tour (endpoint de verificação simulado)
+  helpers.ts              shot, audit (axe), start/choose/fill/reachForm dos specs novos
   shots/           capturas geradas (ignoradas no git): <desktop|mobile>/NN-nome.png + NN-nome.png.title
 ```
 
@@ -87,7 +93,9 @@ e2e/
 - Telas de interrupção convidam a ajudar de outro jeito (WhatsApp); nunca repetir a resposta sensível
 - **Métricas (Titan #817)**: só por `track()` de `src/services/metrics.ts`; o corpo é exatamente `{event, step?, ts}`. Nunca enviar dados pessoais, respostas da triagem, ids ou cookies; nunca adicionar rastreador de terceiros. Novo evento → `METRIC_EVENTS` + tabela em FLOW.md ("Métricas de conversão")
 - **SEO (Titan #817)**: meta tags em `index.html`; mudou o texto da imagem de compartilhamento? Rode `scripts/og/generate.mjs` e faça commit do PNG
-- **Acessibilidade (Titan #811)**: páginas usam `HeroPageTemplate` (ou `SkipLink` + `<main id={MAIN_CONTENT_ID}>`); um `h1` por tela e títulos sem pular nível (pergunta = `h2`); foco visível com `focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2` (nunca `ring-blue-300`); animação só com `motion-safe:`; erros `role="alert"`, sucesso `role="status"` + foco no título. O axe no e2e falha com violação séria/crítica; atualize `docs/acessibilidade-wcag22.md` ao mudar uma tela
+- **Acessibilidade (Titan #811)**: páginas usam `HeroPageTemplate` (ou `SkipLink` + `<main id={MAIN_CONTENT_ID}>`); um `h1` por tela e títulos sem pular nível (pergunta = `h2`); foco visível com `focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2` (nunca `ring-blue-300`); animação só com `motion-safe:`; erros `role="alert"`, sucesso `role="status"` + foco no título. O axe no e2e falha com violação moderada, séria ou crítica; atualize `docs/acessibilidade-wcag22.md` ao mudar uma tela
+- **Heurísticas de Nielsen (Titan #948)**: erro sempre diz o que aconteceu + como corrigir; ação destrutiva pede confirmação (`ConfirmDialog`); nova pergunta precisa de `summaryLabel` e `why` (teste garante); mudou uma tela? Atualize `docs/heuristicas-nielsen.md`
+- **Modo apresentação (Titan #948)**: só com token verificado pelo backend; nunca guardar o token; no modo, nada de envio real (cadastro/`#/sair`) nem métricas. Elementos destacados pelo tour têm `data-tour="<id>"`: ao renomear/remover um, ajuste `tourSteps.ts` (o teste unitário confere que todo alvo existe no código)
 - Capturas e2e usam `animations: 'disabled'` para registrar o estado final (sem transições pela metade)
 
 ## Governança de artefatos

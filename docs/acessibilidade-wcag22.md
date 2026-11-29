@@ -17,6 +17,8 @@ Escopo: a landing inteira (boas-vindas, triagem, interrupção, cadastro, erros,
 | Moderadas | `landmark-one-main` e `region` em todas as telas; `heading-order` nas perguntas e na interrupção | 0 |
 | Outras (menor) | — | 0 |
 
+**Titan #948 (heurísticas de Nielsen)**: telas novas auditadas pelo axe (ajuda, "Por que perguntamos isso?", confirmação de Recomeçar, resumo, alteração de resposta, erro de telefone, links de apresentação e o tour com índice) e o axe passou a falhar também com violação **moderada**: 0 em todas. Ver `docs/heuristicas-nielsen.md`.
+
 ## 1. Perceptível
 | Critério | Status | Como / observação |
 |---|---|---|
@@ -40,7 +42,7 @@ Escopo: a landing inteira (boas-vindas, triagem, interrupção, cadastro, erros,
 |---|---|---|
 | 2.1.1 Teclado | passa | e2e de teclado percorre toda a triagem e envia o cadastro |
 | 2.1.2 Sem armadilha de teclado | passa | e2e de teclado; nenhum modal |
-| 2.1.4 Atalhos de teclado | n/a | Nenhum atalho de uma tecla |
+| 2.1.4 Atalhos de teclado | passa | Titan #948: teclas 1–9 e Enter só funcionam com o foco dentro da pergunta (o título recebe o foco a cada pergunta) e nunca em campos, botões ou links; `aria-keyshortcuts` nas opções |
 | 2.2.1 / 2.2.2 Tempo / pausar | passa | Sem limite de tempo; único movimento (pulso) é decorativo e some com movimento reduzido |
 | 2.3.1 Três flashes | passa | Nenhum flash |
 | 2.3.3 Animação por interação (AAA, adotado) | corrigido | `prefers-reduced-motion: reduce` zera animações e transições (barra, botões, pulso). e2e |
@@ -67,8 +69,8 @@ Escopo: a landing inteira (boas-vindas, triagem, interrupção, cadastro, erros,
 | 3.2.6 Ajuda consistente | passa | "Como usamos seus dados" e o caminho para `#/sair` no mesmo lugar do cadastro e no sucesso |
 | 3.3.1 Identificação do erro | passa | Erro em texto junto do campo, `aria-invalid`, `aria-describedby` e aviso geral `role="alert"` |
 | 3.3.2 Rótulos ou instruções | corrigido | Rótulos visíveis; a dica "Para confirmar, preencha..." agora descreve o botão desabilitado (`aria-describedby`) |
-| 3.3.3 Sugestão de erro | passa | Mensagens dizem como corrigir |
-| 3.3.4 Prevenção de erros (dados) | passa | Envio só com autorização explícita; dá para voltar e corrigir |
+| 3.3.3 Sugestão de erro | passa | Mensagens dizem o que aconteceu e como corrigir, com exemplo (reescritas no Titan #948) |
+| 3.3.4 Prevenção de erros (dados) | passa | Envio só com autorização explícita; resumo "Suas respostas da triagem" com "Alterar" antes de enviar; telefone/CEP conferidos no aparelho (Titan #948) |
 | 3.3.7 Entrada redundante | passa | Respostas e contato ficam no estado do fluxo ao voltar |
 | 3.3.8 Autenticação acessível | n/a | Sem login |
 

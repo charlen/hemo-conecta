@@ -12,7 +12,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 
 const TODAY = new Date('2026-12-01T10:00:00-03:00')
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']
-const BLOCKING = new Set(['serious', 'critical'])
+const BLOCKING = new Set(['moderate', 'serious', 'critical'])
 
 async function audit(page: Page, testInfo: TestInfo, screen: string) {
   // Final visual state (no half-done transitions) before measuring contrast.
@@ -85,7 +85,7 @@ test.describe('Acessibilidade (axe-core, WCAG 2.2 AA)', () => {
     await page.getByRole('button', { name: 'Feminino', exact: true }).click()
     await audit(page, testInfo, 'pergunta-escolha')
     await page.getByRole('button', { name: 'Continuar' }).click()
-    await page.getByLabel('Idade em anos').fill('abc')
+    await page.getByLabel('Idade em anos').fill('200')
     await page.getByRole('button', { name: 'Continuar' }).click()
     await expect(page.getByRole('alert')).toBeVisible()
     await audit(page, testInfo, 'pergunta-numero-erro')
@@ -112,7 +112,7 @@ test.describe('Acessibilidade (axe-core, WCAG 2.2 AA)', () => {
     })
     await page.getByLabel('Nome completo').fill('Maria da Silva')
     await page.getByLabel('CEP ou Bairro/Cidade').fill('Centro, Curitiba')
-    await page.getByLabel('Telefone com DDD').fill('41')
+    await page.getByLabel('Telefone com DDD').fill('(41) 1234-5678')
     await page.getByRole('checkbox', { name: /Autorizo o hemocentro/ }).check()
     await page.getByRole('button', { name: 'Confirmar cadastro' }).click()
     await expect(page.getByTestId('form-error')).toBeVisible()
@@ -160,7 +160,10 @@ async function focusedName(page: Page): Promise<string> {
     if (!el) return ''
     const input = el as HTMLInputElement
     const label = input.labels?.[0]?.textContent ?? ''
-    return `${el.getAttribute('aria-label') ?? ''}${label}${el.textContent ?? ''}`.replace(/\s+/g, ' ').trim()
+    // Visible text without decorative parts (e.g. the shortcut key cap, aria-hidden).
+    const clone = el.cloneNode(true) as HTMLElement
+    clone.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+    return `${el.getAttribute('aria-label') ?? ''}${label}${clone.textContent ?? ''}`.replace(/\s+/g, ' ').trim()
   })
 }
 

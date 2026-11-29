@@ -27,7 +27,7 @@ export const BloodTypeField = forwardRef<HTMLDivElement, BloodTypeFieldProps>(fu
 ) {
   const describedBy = ['blood-type-help', error ? 'blood-type-error' : ''].filter(Boolean).join(' ')
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" data-tour="blood-type">
       <p id="blood-type-title" className="text-xl font-semibold text-slate-900">
         Tipo sanguíneo (se souber)
       </p>

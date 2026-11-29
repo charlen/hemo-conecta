@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useFlow } from '../hooks/useFlow'
 import { Button } from '../components/atoms/Button'
 import { MAIN_CONTENT_ID, SkipLink } from '../components/atoms/SkipLink'
+import { HelpLink } from '../components/molecules/HelpLink'
 import { track } from '../services/metrics'
 
 /** Same text as the <title> in index.html (restored when coming back from another step). */
@@ -74,20 +75,27 @@ export function WelcomePage() {
               Sua doação <br />
               <span className="text-[#2563eb] font-extrabold">salva vidas.</span>
             </h2>
-            <p className="text-xl md:text-2xl text-slate-700 leading-relaxed">
+            <p className="text-xl md:text-2xl text-slate-700 leading-relaxed" data-tour="welcome-intro">
               Responda ao questionário de elegibilidade e descubra se você pode doar sangue com segurança. O processo é simples, acessível e feito para você.
             </p>
           </div>
 
           {/* Botão de Chamada para Ação */}
-          <div className="pt-2">
-            <Button 
-              variant="primary" 
-              onClick={handleStart} 
+          <div className="pt-2 space-y-4">
+            <Button
+              variant="primary"
+              onClick={handleStart}
+              data-tour="welcome-cta"
               className="w-full text-xl md:text-2xl py-4 md:py-5 shadow-lg shadow-blue-100 rounded-2xl font-bold transition-all"
             >
               Iniciar triagem
             </Button>
+            <p className="text-lg text-slate-600 text-center" data-tour="welcome-expectation">
+              Cerca de 3 minutos · de 9 a 17 perguntas · você pode voltar e alterar respostas
+            </p>
+            <div className="flex justify-center">
+              <HelpLink>Dúvidas frequentes</HelpLink>
+            </div>
           </div>
         </div>
 

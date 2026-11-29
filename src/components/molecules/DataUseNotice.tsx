@@ -6,7 +6,7 @@ import { OPT_OUT_HASH } from '../../hooks/useHashRoute'
  */
 export function DataUseNotice() {
   return (
-    <section aria-labelledby="data-use-title" className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-6 space-y-3" data-testid="data-use">
+    <section aria-labelledby="data-use-title" className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-6 space-y-3" data-testid="data-use" data-tour="data-use">
       <h3 id="data-use-title" className="text-xl font-bold text-slate-900">
         Como usamos seus dados
       </h3>

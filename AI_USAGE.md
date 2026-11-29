@@ -167,3 +167,19 @@ Instrução única com os dois itens, a lista de eventos do funil, o formato do 
 - Decisões: `ts` truncado ao minuto (menos identificável); evento `temporary` além dos pedidos (interrupção sem data); `triage_question` conta cada número de pergunta uma vez por visita; skip link foca o `<main>` em vez de seguir `#conteudo` (a rota é por hash); e2e de teclado só no Chromium (WebKit não passa por botões com Tab); no WebKit o e2e de métricas valida o fallback `fetch` (o Playwright não expõe o corpo do beacon); `og-image.png` mantida em cores reais (570 KB) porque a quantização a 256 cores estragava a foto
 - Capturas conferidas: boas-vindas (desktop), pergunta (celular), skip link e foco de teclado (desktop)
 - Lint, 119 testes unitários, build, `check:nginx` e 58 testes e2e (56 passam, 2 pulados no WebKit; 29 capturas no desktop e 27 no celular) sem erros
+
+---
+
+## Fase 10 - Heurísticas de Nielsen e modo apresentação
+
+**O que foi pedido**
+Titan #948, para a apresentação da disciplina de usabilidade: (A) avaliar boas-vindas, cada tipo de pergunta, interrupção, cadastro, sucesso e `#/sair` contra as 10 heurísticas de Nielsen (nomes pt-BR fixos), documentar em `docs/heuristicas-nielsen.md` (onde, como, status, lacunas) e implementar as melhorias mais valiosas no estilo atual (estado de ações assíncronas, Voltar/resumo com "alterar"/recomeçar com confirmação, máscaras e confirmação ao sair do formulário, respostas lembradas, atalhos 1/2/3 + Enter, erros com como corrigir, "Por que perguntamos isso?" e ajuda); (B) modo apresentação só por `#/apresentacao?t=<token>` verificado em `GET /api/v1/apresentacao/verificar` (204/401, backend em paralelo), sessão `{exp}` em sessionStorage, botões "Tour das heurísticas" e "Sair do modo apresentação", tour próprio acessível (diálogo, foco preso, Esc, ←/→, destaque, rolagem, celular, movimento reduzido) com passos em dados cobrindo as 10 heurísticas, índice e "Passo N de M", sem enviar cadastro real; testes unitários e e2e, capturas conferidas e documentação.
+
+**Como foi pedido**
+Instrução única com a lista de heurísticas, exemplos de melhorias por heurística, o contrato do endpoint de verificação, o formato dos passos do tour e a lista de testes; branch `feat/heuristicas-nielsen`, commits com "Titan #948", sem push/merge/publicação, limite de 5 minutos por comando.
+
+**O que foi entregue**
+- Melhorias por heurística (detalhe em `docs/heuristicas-nielsen.md`): resumo "Suas respostas da triagem" com "Alterar" (só perguntas novas, reavaliação completa, volta ao cadastro), posição/dados lembrados (`resume`), "Recomeçar" com `ConfirmDialog`, atalhos 1–9/Enter, "Por que perguntamos isso?" com fonte, `#/ajuda`, máscaras de telefone/CEP e checagens no aparelho, números só com dígitos, `beforeunload` com dados digitados, mensagens de erro reescritas (domínio, contato e API)
+- Modo apresentação em `src/presentation/` (token nunca guardado, sai da URL; envio e métricas bloqueados) e tour de 28 passos: H1 3, H2 3, H3 3, H4 3, H5 4, H6 2, H7 2, H8 2, H9 3, H10 3
+- Decisões: "Voltar" do cadastro guarda os dados em vez de pedir confirmação (nada se perde); confirmação só para Recomeçar e fechar a aba; `exp` = 12 h porque o backend responde 204 sem corpo; tour sobre `<dialog>` nativo (página inerte sem `inert` manual) com laço de Tab; passos ordenados pela jornada (o índice agrupa por heurística); o alvo de atalhos cai nas opções no celular (`fallbackTarget`); axe passa a bloquear violações moderadas; e2e de 422 usam valores que passam na checagem do aparelho
+- Capturas conferidas: atalhos (desktop), Recomeçar (desktop), resumo (celular), tour com resumo (desktop) e atalhos (celular) — corrigidos: botões flutuantes apareciam por cima do destaque (agora somem durante o tour) e o cartão do tour no celular abria rolado até o fim (agora volta ao título, com navegação fixa no rodapé)
