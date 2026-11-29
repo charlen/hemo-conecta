@@ -5,14 +5,18 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "lint": "eslint src --ext .ts,.tsx"
+    "lint": "eslint src --ext .ts,.tsx",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test --trace off",
+    "e2e:shots": "rm -rf e2e/shots && docker run --rm --ipc=host -u $(id -u):$(id -g) -e HOME=/tmp -e CI=1 -v \"$PWD\":/w -w /w mcr.microsoft.com/playwright:v1.65.1-noble sh -c \"npm ci && npx playwright test --trace off\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
