@@ -3,6 +3,13 @@
 ## [Unreleased]
 
 ### Added
+- Envio do cadastro ao `hemo-conecta-backend` (Titan #857): `src/services/donorApi.ts` com `buildDonorPayload` (contrato exato: `name`, `phone`, `location`, `available_from`/`availability_note`, `triage {sex, age, donated_before, deferrals[{reason_code, until}]}`, `consent`, `website`; nunca `permanentCondition`), `registerDonor` e `optOut`; 422 vira erro inline por campo, 429 e rede/5xx viram mensagens amigáveis (20 testes unitários)
+- Autorização de contato pelo WhatsApp obrigatória e desmarcada, versão `2026-11-29-v1`, com "Como usamos seus dados" (o que guardamos, para quê, como cancelar) e honeypot `website` (Titan #816)
+- Tela "Cadastro recebido!" no lugar do `alert()`: contato pelo WhatsApp, data "a partir de" quando houver, próximos passos, dicas do dia e convite para compartilhar; "Enviando cadastro…" e sem duplo envio
+- Página `#/sair` "Não quero mais receber mensagens" (`POST /api/v1/donors/opt-out`) com confirmação neutra, por rota de hash sem dependência nova (Titan #816)
+- Proxy de mesma origem `/api/` no nginx para o backend privado: `HEMO_API_UPSTREAM` na subida do contêiner (template envsubst, padrão `http://192.168.0.15:8052`), `Host`/`X-Forwarded-For`/`CF-Connecting-IP`, `Cache-Control: no-store`, corpo até 16 KB e timeouts; `check:nginx` confere o proxy com upstream de teste, 502 sem upstream e o padrão do template (Titan #857)
+- Moléculas `ShareLinks`, `TextField` e `DataUseNotice`; organismo `RegistrationSuccess`; hook `useHashRoute`
+- e2e com API simulada (`page.route`): payload exato, sucesso com e sem data, 422 inline, 429, falha de rede, autorização obrigatória e página de saída (16 cenários x 2 projetos = 32 testes, 25 capturas por projeto)
 - Cadastro sem barreiras (Titan #936): impedimentos temporários com data (intervalo entre doações, parto, amamentação, tatuagem/piercing, cirurgia, transfusão, viagem a área de malária) não encerram mais a jornada; a pessoa segue para o cadastro, que mostra "Disponível para doar a partir de <data>" (a mais distante entre os prazos) e o "Por quê?" de cada prazo; gestação cadastra sem data ("após a gestação e o período de amamentação — o hemocentro vai orientar")
 - Bloco "No dia da doação" no cadastro: sono, álcool, alimentação, sintomas de gripe, documento com foto e aviso de procedimento odontológico (`DONATION_DAY_TIPS`, com fonte) (Titan #936)
 - Domínio: desfecho `deferred` com `title`/`availableFrom`/`availabilityNote`, `interrupts`, `summarizeDeferrals`, `latestDate`; `evaluateScreening` acumula `deferrals`; `FlowContext` guarda `deferrals`/`availableFrom`/`availabilityNote`; `buildRegistration` monta o payload com `availableFrom` (89 testes unitários)
@@ -23,6 +30,8 @@
 - App.tsx com roteamento Welcome → Screening → Result
 
 ### Changed
+- Formulário de cadastro com rótulos visíveis, `type="tel"`/`autocomplete` e erros ligados por `aria-describedby`; `StepTemplate`/`HeroPageTemplate` com `step`/`total` opcionais
+- Dockerfile copia `nginx/default.conf` como template (`/etc/nginx/templates/`) e define `HEMO_API_UPSTREAM`; compose troca o `VITE_API_URL` sem uso por `HEMO_API_UPSTREAM` (front) e `VITE_API_BASE` (dev)
 - Triagem com 17 perguntas (antes 21): saíram gripe/febre/Covid, álcool 12 h, sono e dentista, que não bloqueiam mais (Titan #936)
 - Perguntas sim/não com opções descritivas ("Sim, já doei" / "Não, nunca doei", "Não fiz nenhum deles", "Não, nenhuma delas"...) e textos revisados; impedimentos definitivos agora "Alguma destas situações já aconteceu com você?" (Titan #937)
 - Grávidas pulam as perguntas de parto e amamentação (já adiadas sem data)
@@ -38,6 +47,7 @@
 - ButtonRow responsivo: layout em coluna reversa no mobile com botões em largura total, continuar acima e voltar abaixo; desktop mantém linha com justify-between
 
 ### Removed
+- `src/utils/registration.ts` (substituído por `buildDonorPayload`) e `alert()` de confirmação
 - Páginas, componentes, `src/mocks/data.ts` e `src/services/mockApi.ts` herdados do conecta-senior e não alcançáveis por App.tsx (Titan #854)
 - `src/mocks/eligibility.ts` (substituído pelo módulo de domínio) e placeholder `src/utils/math.ts`/`math.test.ts`
 

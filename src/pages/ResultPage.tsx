@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { FormEvent, useRef, useState } from 'react'
 import { useFlow } from '../hooks/useFlow'
 import { HeroPageTemplate } from '../components/templates/HeroPageTemplate'
 import { Button } from '../components/atoms/Button'
 import { ButtonRow } from '../components/molecules/ButtonRow'
+import { DataUseNotice } from '../components/molecules/DataUseNotice'
+import { TextField } from '../components/molecules/TextField'
+import { RegistrationSuccess } from '../components/organisms/RegistrationSuccess'
 import { DONATION_DAY_TIPS, formatDatePtBR } from '../domain/eligibility'
-import { buildRegistration } from '../utils/registration'
+import { buildDonorPayload, CONSENT_TEXT, registerDonor, type FormField } from '../services/donorApi'
 
 function CheckIcon() {
   return (
@@ -16,32 +19,105 @@ function CheckIcon() {
   )
 }
 
+function DonationDayTips() {
+  return (
+    <section aria-labelledby="donation-day-title" className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-6 space-y-4">
+      <h2 id="donation-day-title" className="text-xl md:text-2xl font-bold text-slate-900">
+        No dia da doação
+      </h2>
+      <ul className="space-y-3" data-testid="donation-day-tips">
+        {DONATION_DAY_TIPS.map((tip) => (
+          <li key={tip.text} className="flex gap-3 text-xl text-slate-800 leading-relaxed">
+            <CheckIcon />
+            <span>{tip.text}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const FIELD_ORDER: FormField[] = ['nome', 'cepCidade', 'telefone', 'consent']
+
 /**
  * Registration step. Everyone who reaches it can register, also when they need to wait
  * (deferrals): the blood center calls them from `availableFrom` on (Titan #936).
+ * Sends the registration with the WhatsApp consent to the backend (Titan #857, #816) and
+ * shows the success state in the page; 422 messages appear next to each field.
  */
 export function ResultPage() {
   const { state, updateTriagem, prevStep } = useFlow()
   const [nome, setNome] = useState(state.nome || '')
   const [cepCidade, setCepCidade] = useState(state.cepCidade || '')
   const [telefone, setTelefone] = useState(state.telefone || '')
+  const [consent, setConsent] = useState(false)
+  const [website, setWebsite] = useState('')
+  const [sending, setSending] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FormField, string>>>({})
+  const [formError, setFormError] = useState('')
+  const sendingRef = useRef(false)
+  const refs = {
+    nome: useRef<HTMLInputElement>(null),
+    cepCidade: useRef<HTMLInputElement>(null),
+    telefone: useRef<HTMLInputElement>(null),
+    consent: useRef<HTMLInputElement>(null)
+  }
   const deferred = state.deferrals.length > 0
   const showItemDates = state.deferrals.filter((d) => d.availableFrom).length > 1
+  const complete = Boolean(nome.trim() && cepCidade.trim() && telefone.trim())
+  const canSubmit = complete && consent && !sending
 
-  const handleSubmit = () => {
-    const registration = buildRegistration({
+  const clearError = (field: FormField) => {
+    if (fieldErrors[field]) setFieldErrors((errors) => ({ ...errors, [field]: undefined }))
+  }
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!canSubmit || sendingRef.current) return
+    sendingRef.current = true
+    setSending(true)
+    setFormError('')
+    setFieldErrors({})
+    updateTriagem({ nome, cepCidade, telefone })
+    const payload = buildDonorPayload({
       nome,
       cepCidade,
       telefone,
+      answers: state.answers,
+      deferrals: state.deferrals,
       availableFrom: state.availableFrom,
       availabilityNote: state.availabilityNote,
-      notices: state.notices
+      consent,
+      website
     })
-    updateTriagem({ nome, cepCidade, telefone, registration })
-    alert('Cadastro concluído! Entraremos em contato pelo WhatsApp.')
+    const result = await registerDonor(payload)
+    sendingRef.current = false
+    setSending(false)
+    if (result.ok) {
+      updateTriagem({ registered: { id: result.id } })
+      return
+    }
+    setFormError(result.message)
+    if (result.kind === 'validation') {
+      setFieldErrors(result.fieldErrors)
+      const first = FIELD_ORDER.find((f) => result.fieldErrors[f])
+      if (first) refs[first].current?.focus()
+    }
   }
 
-  const completo = nome && cepCidade && telefone
+  if (state.registered) {
+    return (
+      <HeroPageTemplate step={3} total={3} title="Cadastro recebido!" subtitle="Obrigado por querer doar sangue">
+        <RegistrationSuccess
+          telefone={state.telefone ?? telefone}
+          availableFrom={state.availableFrom}
+          availabilityNote={state.availabilityNote}
+        >
+          <DonationDayTips />
+        </RegistrationSuccess>
+      </HeroPageTemplate>
+    )
+  }
 
   return (
     <HeroPageTemplate
@@ -106,32 +182,128 @@ export function ResultPage() {
           </div>
         )}
 
-        <section aria-labelledby="donation-day-title" className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-6 space-y-4">
-          <h2 id="donation-day-title" className="text-xl md:text-2xl font-bold text-slate-900">
-            No dia da doação
-          </h2>
-          <ul className="space-y-3" data-testid="donation-day-tips">
-            {DONATION_DAY_TIPS.map((tip) => (
-              <li key={tip.text} className="flex gap-3 text-xl text-slate-800 leading-relaxed">
-                <CheckIcon />
-                <span>{tip.text}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <DonationDayTips />
 
-        <section aria-labelledby="contact-title" className="space-y-4">
-          <h2 id="contact-title" className="text-xl md:text-2xl font-bold text-slate-900">
-            Seus dados para contato
-          </h2>
-          <input value={nome} onChange={e=>setNome(e.target.value)} placeholder="Nome completo" aria-label="Nome completo" className="w-full p-4 text-xl border-2 rounded-2xl" />
-          <input value={cepCidade} onChange={e=>setCepCidade(e.target.value)} placeholder="CEP ou Bairro/Cidade" aria-label="CEP ou Bairro/Cidade" className="w-full p-4 text-xl border-2 rounded-2xl" />
-          <input value={telefone} onChange={e=>setTelefone(e.target.value)} placeholder="Telefone com DDD" aria-label="Telefone com DDD" className="w-full p-4 text-xl border-2 rounded-2xl" />
-        </section>
-        <ButtonRow>
-          <Button variant="secondary" onClick={prevStep}>Voltar</Button>
-          <Button variant="primary" disabled={!completo} onClick={handleSubmit}>Confirmar cadastro</Button>
-        </ButtonRow>
+        <form onSubmit={handleSubmit} noValidate aria-labelledby="contact-title" className="space-y-8">
+          <section className="space-y-6">
+            <h2 id="contact-title" className="text-xl md:text-2xl font-bold text-slate-900">
+              Seus dados para contato
+            </h2>
+            <TextField
+              ref={refs.nome}
+              id="nome"
+              name="name"
+              label="Nome completo"
+              autoComplete="name"
+              value={nome}
+              error={fieldErrors.nome}
+              onChange={(e) => {
+                setNome(e.target.value)
+                clearError('nome')
+              }}
+            />
+            <TextField
+              ref={refs.cepCidade}
+              id="cepCidade"
+              name="location"
+              label="CEP ou Bairro/Cidade"
+              placeholder="Ex.: Boa Viagem, Recife"
+              value={cepCidade}
+              error={fieldErrors.cepCidade}
+              onChange={(e) => {
+                setCepCidade(e.target.value)
+                clearError('cepCidade')
+              }}
+            />
+            <TextField
+              ref={refs.telefone}
+              id="telefone"
+              name="phone"
+              label="Telefone com DDD (WhatsApp)"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              placeholder="Ex.: (81) 98888-7777"
+              value={telefone}
+              error={fieldErrors.telefone}
+              onChange={(e) => {
+                setTelefone(e.target.value)
+                clearError('telefone')
+              }}
+            />
+            {/* Honeypot: hidden from people and assistive tech; bots that fill it get a fake success. */}
+            <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+              <label htmlFor="website">Não preencha este campo</label>
+              <input
+                id="website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
+            </div>
+          </section>
+
+          <section aria-labelledby="consent-title" className="space-y-4">
+            <h2 id="consent-title" className="text-xl md:text-2xl font-bold text-slate-900">
+              Autorização de contato
+            </h2>
+            <div
+              className={`rounded-2xl border-[3px] p-5 ${
+                fieldErrors.consent ? 'border-[#b91c1c] bg-red-50' : consent ? 'border-[#2563eb] bg-[#dbeafe]' : 'border-slate-300 bg-white'
+              }`}
+            >
+              <label htmlFor="consent" className="flex items-start gap-4 cursor-pointer">
+                <input
+                  ref={refs.consent}
+                  id="consent"
+                  name="consent"
+                  type="checkbox"
+                  required
+                  checked={consent}
+                  aria-invalid={fieldErrors.consent ? true : undefined}
+                  aria-describedby={fieldErrors.consent ? 'consent-error' : undefined}
+                  onChange={(e) => {
+                    setConsent(e.target.checked)
+                    clearError('consent')
+                  }}
+                  className="mt-1 h-8 w-8 shrink-0 accent-[#2563eb] cursor-pointer"
+                />
+                <span className="text-xl text-slate-900 leading-relaxed">
+                  {CONSENT_TEXT} <span className="text-slate-600">(obrigatório)</span>
+                </span>
+              </label>
+              {fieldErrors.consent && (
+                <p id="consent-error" className="mt-3 text-lg font-semibold text-[#991b1b]">
+                  {fieldErrors.consent}
+                </p>
+              )}
+            </div>
+            <DataUseNotice />
+          </section>
+
+          {formError && (
+            <p role="alert" data-testid="form-error" className="text-xl font-semibold text-[#991b1b] bg-red-50 border-2 border-[#b91c1c] rounded-2xl p-5 leading-relaxed">
+              {formError}
+            </p>
+          )}
+
+          <ButtonRow>
+            <Button type="button" variant="secondary" onClick={prevStep} disabled={sending}>
+              Voltar
+            </Button>
+            <Button type="submit" variant="primary" disabled={!canSubmit} aria-busy={sending || undefined}>
+              {sending ? 'Enviando cadastro…' : 'Confirmar cadastro'}
+            </Button>
+          </ButtonRow>
+          {!canSubmit && !sending && (
+            <p className="text-lg text-slate-600 leading-relaxed" data-testid="submit-hint">
+              Para confirmar, preencha nome, local e telefone e marque a autorização de contato.
+            </p>
+          )}
+        </form>
       </div>
     </HeroPageTemplate>
   )

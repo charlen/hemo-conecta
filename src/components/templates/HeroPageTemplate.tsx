@@ -2,8 +2,8 @@ import { ReactNode } from 'react'
 import { StepTemplate } from './StepTemplate'
 
 type HeroPageTemplateProps = {
-  step: number
-  total: number
+  step?: number
+  total?: number
   title: string
   subtitle?: string
   /** Fraction (0 to 1) of the current step already done; see StepTemplate. */

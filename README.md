@@ -2,7 +2,7 @@
 
 Landing page de admissão de usuários possíveis doadores de sangue. Frontend seguindo Atomic Design e princípios do Titan Ecosystem.
 
-Fluxo principal: WelcomePage → EligibilityPage → ScreeningPage → ResultPage
+Fluxo principal: WelcomePage → ScreeningPage → ResultPage (cadastro com autorização de contato pelo WhatsApp e envio ao backend); `#/sair` para não receber mais mensagens.
 Questionário de elegibilidade com perguntas sobre idade, peso, última doação, condições de saúde, viagens, tatuagens e uso de medicamentos, com acessibilidade universal.
 
 ## Contribuindo
@@ -25,3 +25,18 @@ TypeScript strict, TailwindCSS 4, tokens via `@theme`
 ```bash
 docker compose up -d
 ```
+
+## Backend (envio do cadastro)
+O cadastro é enviado para `/api/v1/donors` na **mesma origem**; o nginx da imagem encaminha `/api/` para o
+`hemo-conecta-backend`, que fica privado (só LAN). Detalhes em `FLOW.md` ("Envio do cadastro" e "Backend e proxy").
+
+| Variável | Onde | Padrão | Uso |
+|---|---|---|---|
+| `HEMO_API_UPSTREAM` | contêiner (início) | `http://192.168.0.15:8052` | destino do proxy `/api/` (`scheme://host:porta`, sem caminho) |
+| `VITE_API_BASE` | build/dev | vazio | URL completa do backend só para desenvolvimento (a origem do dev precisa estar no CORS do backend) |
+
+**`ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing** (o backend recusa com 403 POST de
+outra origem, mesmo pelo proxy). Hoje: `https://hemo-conecta.zoryuz.com,http://192.168.0.15:8051`.
+
+`npm run check:nginx` builda a imagem e confere os cabeçalhos de cache e o proxy `/api/` (contra um upstream
+de teste descartável, upstream fora do ar → 502 `no-store`, e o upstream padrão renderizado do template).
