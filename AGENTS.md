@@ -17,8 +17,8 @@ Ver `PRINCIPLES.md` para modo de trabalho, qualidade e governança.
 ```
 src/
   components/
-    atoms/        Button, Container
-    molecules/    ButtonRow, ShareLinks (wa.me), TextField (rótulo + erro inline), DataUseNotice ("Como usamos seus dados")
+    atoms/        Button, Container, OptionButton (opção com check e aria-pressed: `regular` na triagem, `compact` em grade)
+    molecules/    BloodTypeField (tipo sanguíneo opcional, Titan #815), ButtonRow, ShareLinks (wa.me), TextField (rótulo + erro inline), DataUseNotice ("Como usamos seus dados")
     organisms/    ScreeningQuestion, ScreeningInterruption, RegistrationSuccess
     templates/    HeroPageTemplate, StepTemplate (step/total opcionais: sem contador/barra fora da jornada)
   contexts/      FlowContext (respostas tipadas + avisos + dados de contato)
@@ -68,13 +68,14 @@ e2e/
 - **Regra de interrupção**: só `temporary` (menor de 16, menos de 50 kg) e `permanent` (70+, 61+ sem doação anterior, condição definitiva) encerram sem cadastro, com convite para ajudar
 - **Perguntas sim/não**: opções descritivas ("Sim, já doei" / "Não, nunca doei"); "Sim" nunca pode ser a resposta ruim por causa de uma negação na pergunta (Titan #937)
 - Avisos não bloqueantes (ex.: 16–17 anos) aparecem na pergunta e no `ResultPage`
-- **Coleta de dados para elegíveis e adiados**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD, autorização de contato pelo WhatsApp obrigatória e desmarcada (Titan #816) e honeypot `website`
+- **Coleta de dados para elegíveis e adiados**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD, tipo sanguíneo opcional (`blood_type` só com um dos 8 tipos; "Não sei" omite o campo, Titan #815), autorização de contato pelo WhatsApp obrigatória e desmarcada (Titan #816) e honeypot `website`
 - **Envio (Titan #857)**: só por `src/services/donorApi.ts`, URL relativa `/api/v1/...` (proxy nginx; backend privado). O payload segue exatamente o contrato do backend (campos desconhecidos dão 400): nunca enviar `permanentCondition`, peso ou datas brutas. Mudou o texto de consentimento ou "Como usamos seus dados"? Nova `CONSENT_TEXT_VERSION`
 - Erros da API: 422 inline por campo, 429 e falhas de rede/5xx com mensagem amigável (`MESSAGES`); nunca `alert()`
 - `ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing (hoje `https://hemo-conecta.zoryuz.com` e `http://192.168.0.15:8051`)
 - e2e nunca chamam o backend real: `page.route('**/api/v1/donors', ...)`
 - Páginas seguem `HeroPageTemplate` com layout fluido duas colunas
 - Cores: usar valores explícitos (`#2563eb`, `border-[#2563eb]`); a classe `primary` do `tailwind.config.js` não é gerada pelo Tailwind 4. Nunca usar `style` inline para cor de botão (anula as variantes `disabled:`/`hover:`)
+- Opções de escolha usam o átomo `OptionButton` (mesmo estilo em toda a landing).
 - Estados visuais precisam ser inequívocos: opção selecionada com borda 3px `#2563eb`, fundo `#dbeafe`, negrito e check; botões desabilitados cinza com `cursor-not-allowed`
 - Progresso da triagem: "Pergunta N" sem total e barra via `screeningProgress` (ver FLOW.md)
 - Telas de interrupção convidam a ajudar de outro jeito (WhatsApp); nunca repetir a resposta sensível

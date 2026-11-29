@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- Campo opcional "Tipo sanguíneo (se souber)" no cadastro (Titan #815): O-, O+, A-, A+, B-, B+, AB-, AB+ e "Não sei" (padrão), no estilo das opções da triagem em grade de 4 por linha, com a explicação "Ajuda o hemocentro a chamar você quando seu tipo estiver em falta."; enviado como `blood_type` só com um dos 8 valores e omitido com "Não sei"; 422 em `blood_type` vira erro no próprio campo; "Como usamos seus dados" cita o tipo sanguíneo e o consentimento passa para `2026-11-29-v2`
+- Átomo `OptionButton` (opção com check, extraído de `ScreeningQuestion`) e molécula `BloodTypeField`; testes unitários de `blood_type` presente/omitido/fora da lista e do mapeamento 422 (110 testes); e2e com tipo escolhido, "Não sei" omitindo o campo, 422 inline e envio de "O-" (18 cenários x 2 projetos = 36 testes, 27 capturas por projeto)
 - Envio do cadastro ao `hemo-conecta-backend` (Titan #857): `src/services/donorApi.ts` com `buildDonorPayload` (contrato exato: `name`, `phone`, `location`, `available_from`/`availability_note`, `triage {sex, age, donated_before, deferrals[{reason_code, until}]}`, `consent`, `website`; nunca `permanentCondition`), `registerDonor` e `optOut`; 422 vira erro inline por campo, 429 e rede/5xx viram mensagens amigáveis (20 testes unitários)
 - Autorização de contato pelo WhatsApp obrigatória e desmarcada, versão `2026-11-29-v1`, com "Como usamos seus dados" (o que guardamos, para quê, como cancelar) e honeypot `website` (Titan #816)
 - Tela "Cadastro recebido!" no lugar do `alert()`: contato pelo WhatsApp, data "a partir de" quando houver, próximos passos, dicas do dia e convite para compartilhar; "Enviando cadastro…" e sem duplo envio

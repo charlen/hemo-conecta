@@ -131,3 +131,20 @@ Instrução por item com o contrato do backend a ler no código dele (README, va
 - Decisões: `CF-Connecting-IP` cai para o IP de quem chegou ao nginx quando ausente (rate limit por pessoa também na LAN); `accepted_at` = momento do envio; opt-out só confirma com 2xx; 400/403/413 tratados como "tente de novo"; "Voltar ao site" no `#/sair` mantém o estado do fluxo
 - Capturas conferidas: formulário com autorização, sucesso com data, erros inline (mobile), saída (formulário e confirmação); o aviso de erro dizia "abaixo" estando embaixo dos campos e foi corrigido para "em vermelho"
 - Lint, 106 testes unitários, build, `check:nginx` e 32 testes e2e (16 cenários x 2 projetos, 25 capturas por projeto) sem erros
+
+---
+
+## Fase 8 - Tipo sanguíneo opcional no cadastro
+
+**O que foi pedido**
+Titan #815 (parte da landing): campo opcional "Tipo sanguíneo (se souber)" no formulário com O-, O+, A-, A+, B-, B+, AB-, AB+ e "Não sei" (padrão), no estilo de opção da triagem (selecionado com check) em grade compacta, com uma linha explicando por que ajuda; enviar como `blood_type` com exatamente um dos 8 valores e omitir com "Não sei"; 422 em `blood_type` como erro no campo; citar o tipo sanguíneo em "Como usamos seus dados"; testes unitários do payload, e2e (tipo escolhido e "Não sei"), capturas conferidas no desktop e no celular e documentação.
+
+**Como foi pedido**
+Instrução única com o contrato do campo (backend sendo atualizado em paralelo, 422 para outros valores), referência visual da captura 19, branch `feat/tipo-sanguineo`, commit com "Titan #815", sem push/merge/publicação e limite de 5 minutos por comando.
+
+**O que foi entregue**
+- Átomo `OptionButton` (extraído de `ScreeningQuestion`, mesmo visual) com tamanho `compact`; molécula `BloodTypeField` (grupo rotulado, descrição e erro por `aria-describedby`, nome acessível "AB+ (AB positivo)")
+- `BLOOD_TYPES`/`isBloodType` e `blood_type` opcional em `buildDonorPayload` (descarta valores fora da lista); `blood_type` → campo `bloodType` no 422; `FlowContext` guarda a escolha
+- Decisões: 4 por linha também no celular, com o check acima do rótulo (cabe no iPhone 13 sem quebrar); "Não sei" ocupa a linha toda e começa marcado; consentimento `2026-11-29-v2` porque o texto de "Como usamos seus dados" mudou
+- Capturas conferidas: 19 (padrão "Não sei"), 26 (AB+ selecionado) e 27 (erro 422) no desktop e no celular
+- Lint, 110 testes unitários, build e 36 testes e2e (18 cenários x 2 projetos, 27 capturas por projeto) sem erros
