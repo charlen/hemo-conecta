@@ -27,6 +27,18 @@ export function previousQuestion(currentId: QuestionId, answers: Answers): Quest
   return index > 0 ? list[index - 1] : undefined
 }
 
+/**
+ * Fraction (0 to 1) of the screening already behind the person when `currentId` is on
+ * screen. It is the position of the question in the full, fixed question order, so it
+ * only grows while moving forward (skipped conditional questions make it jump ahead) and
+ * only shrinks when going back. Unlike counting applicable questions, it never jumps
+ * backwards when an answer opens or closes a follow-up question (Titan #931, #932).
+ */
+export function screeningProgress(currentId: QuestionId): number {
+  const index = questions.findIndex((q) => q.id === currentId)
+  return index === -1 ? 0 : index / questions.length
+}
+
 /** Evaluates the answer to one question (which must already be stored in `answers`). */
 export function evaluateAnswer(id: QuestionId, answers: Answers, today: IsoDate): Evaluation {
   return getQuestion(id).evaluate(answers, today)
