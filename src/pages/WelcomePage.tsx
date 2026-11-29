@@ -1,14 +1,30 @@
+import { useEffect } from 'react'
 import { useFlow } from '../hooks/useFlow'
 import { Button } from '../components/atoms/Button'
+import { MAIN_CONTENT_ID, SkipLink } from '../components/atoms/SkipLink'
+import { track } from '../services/metrics'
+
+/** Same text as the <title> in index.html (restored when coming back from another step). */
+const HOME_TITLE = 'Hemo Conecta | Pré-triagem e cadastro de doadores de sangue'
 
 export function WelcomePage() {
   const { nextStep } = useFlow()
 
+  useEffect(() => {
+    document.title = HOME_TITLE
+  }, [])
+
+  const handleStart = () => {
+    track('start_triage')
+    nextStep()
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row antialiased font-sans">
-      
+      <SkipLink />
+
       {/* Lado Esquerdo - Painel Hero com Imagem e Texto Totalmente Integrados */}
-      <div className="w-full md:w-5/12 min-h-[60vh] md:min-h-screen relative flex flex-col justify-between pt-8 md:pt-12 lg:pt-16 pb-8 md:pb-12 lg:pb-16 px-8 md:px-12 lg:px-16 text-white overflow-hidden bg-slate-900">
+      <header className="w-full md:w-5/12 min-h-[60vh] md:min-h-screen relative flex flex-col justify-between pt-8 md:pt-12 lg:pt-16 pb-8 md:pb-12 lg:pb-16 px-8 md:px-12 lg:px-16 text-white overflow-hidden bg-slate-900">
         
         {/* A Imagem de Fundo Ocupando Todo o Painel */}
         <img 
@@ -43,10 +59,10 @@ export function WelcomePage() {
             Feito com carinho para a humanidade • Hemo Conecta
           </div>
         </div>
-      </div>
+      </header>
 
       {/* Lado Direito - Área de Ação Principal */}
-      <div className="w-full md:w-7/12 flex flex-col justify-between p-8 md:p-12 lg:p-16 bg-white">
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="w-full md:w-7/12 flex flex-col justify-between p-8 md:p-12 lg:p-16 bg-white focus:outline-none">
         
         {/* Div invisível para ajudar no alinhamento vertical flex-col no desktop */}
         <div className="hidden md:block" />
@@ -67,7 +83,7 @@ export function WelcomePage() {
           <div className="pt-2">
             <Button 
               variant="primary" 
-              onClick={nextStep} 
+              onClick={handleStart} 
               className="w-full text-xl md:text-2xl py-4 md:py-5 shadow-lg shadow-blue-100 rounded-2xl font-bold transition-all"
             >
               Iniciar triagem
@@ -76,14 +92,15 @@ export function WelcomePage() {
         </div>
 
         {/* Disclaimer Refinado integrado como nota de rodapé discreta */}
-        <div className="mt-8 md:mt-0 pt-6 border-t border-slate-100 flex items-center gap-2.5 text-slate-400 text-sm md:text-base">
-          <span className="flex h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
+        {/* slate-600 on white (7.6:1): slate-400 failed contrast (Titan #811); pulse only without reduced motion */}
+        <div className="mt-8 md:mt-0 pt-6 border-t border-slate-100 flex items-center gap-2.5 text-slate-600 text-sm md:text-base">
+          <span aria-hidden="true" className="flex h-2 w-2 rounded-full bg-blue-500 motion-safe:animate-pulse" />
           <p>
-            <span className="font-semibold text-slate-500">Versão MVP:</span> Triagem de elegibilidade com dados ilustrativos.
+            <span className="font-semibold text-slate-700">Versão MVP:</span> Triagem de elegibilidade com dados ilustrativos.
           </p>
         </div>
 
-      </div>
+      </main>
 
     </div>
   )

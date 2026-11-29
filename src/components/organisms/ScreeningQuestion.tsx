@@ -25,9 +25,9 @@ export const ScreeningQuestion = forwardRef<HTMLHeadingElement, ScreeningQuestio
 
   return (
     <div className="space-y-6">
-      <h3 ref={headingRef} tabIndex={-1} id={`${inputId}-title`} className="text-2xl md:text-3xl font-bold text-slate-900 leading-snug focus:outline-none">
+      <h2 ref={headingRef} tabIndex={-1} id={`${inputId}-title`} className="text-2xl md:text-3xl font-bold text-slate-900 leading-snug focus:outline-none">
         {question.text}
-      </h3>
+      </h2>
       {question.help && (
         <p id={helpId} className="text-xl text-slate-700 leading-relaxed">
           {question.help}
@@ -67,7 +67,7 @@ export const ScreeningQuestion = forwardRef<HTMLHeadingElement, ScreeningQuestio
               onChange={(e) => onChange(e.target.value)}
               aria-invalid={Boolean(error)}
               aria-describedby={describedBy}
-              className="w-full max-w-xs p-4 text-xl border-2 border-slate-400 rounded-2xl focus:border-[#2563eb] focus:outline-none"
+              className="w-full max-w-xs p-4 text-xl border-2 border-slate-400 rounded-2xl focus:border-[#2563eb] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2"
             />
             {question.unit && <span className="text-xl text-slate-700">{question.unit}</span>}
           </div>
@@ -87,7 +87,7 @@ export const ScreeningQuestion = forwardRef<HTMLHeadingElement, ScreeningQuestio
             onChange={(e) => onChange(e.target.value)}
             aria-invalid={Boolean(error)}
             aria-describedby={describedBy}
-            className="w-full max-w-xs p-4 text-xl border-2 border-slate-400 rounded-2xl bg-white focus:border-[#2563eb] focus:outline-none"
+            className="w-full max-w-xs p-4 text-xl border-2 border-slate-400 rounded-2xl bg-white focus:border-[#2563eb] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2"
           />
         </div>
       )}

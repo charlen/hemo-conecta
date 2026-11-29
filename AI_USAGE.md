@@ -148,3 +148,22 @@ Instrução única com o contrato do campo (backend sendo atualizado em paralelo
 - Decisões: 4 por linha também no celular, com o check acima do rótulo (cabe no iPhone 13 sem quebrar); "Não sei" ocupa a linha toda e começa marcado; consentimento `2026-11-29-v2` porque o texto de "Como usamos seus dados" mudou
 - Capturas conferidas: 19 (padrão "Não sei"), 26 (AB+ selecionado) e 27 (erro 422) no desktop e no celular
 - Lint, 110 testes unitários, build e 36 testes e2e (18 cenários x 2 projetos, 27 capturas por projeto) sem erros
+
+---
+
+## Fase 9 - SEO, métricas de conversão e acessibilidade WCAG 2.2 AA
+
+**O que foi pedido**
+Titan #817: SEO (título, descrição, canonical, Open Graph/Twitter com imagem 1200x630 derivada da foto do hero, theme-color, ícones, robots.txt, sitemap.xml, JSON-LD conservador) e métricas de conversão sem rastreador de terceiros e sem dados pessoais (`track(event)` com `sendBeacon`/fallback `fetch` para `POST /api/v1/metrics/events`, endpoint ainda inexistente, falha silenciosa, flag `VITE_METRICS_ENABLED`, testes e contrato documentado para o backend). Titan #811: checklist WCAG 2.2 AA com status por item, axe-core no e2e das telas-chave nos dois projetos, correção das violações sérias/críticas, caminho só com teclado até o cadastro; capturas regeradas e conferidas; documentação.
+
+**Como foi pedido**
+Instrução única com os dois itens, a lista de eventos do funil, o formato do corpo `{event, step?, ts}`, a sugestão de gerar a imagem com Playwright em Docker, as telas a auditar e a lista de pontos a corrigir (contraste, rótulos, landmarks, títulos, foco, alvo 24x24, skip link, aria-live, movimento reduzido); branch `feat/seo-acessibilidade`, commits com "Titan #817"/"Titan #811", sem push/merge/publicação, limite de 5 minutos por comando.
+
+**O que foi entregue**
+- `index.html` com SEO/OG/Twitter/JSON-LD; `public/og-image.png` gerada por `scripts/og/generate.mjs` (Chromium do Playwright, template HTML com a foto do hero e título), `favicon.svg`, `apple-touch-icon.png`, `robots.txt`, `sitemap.xml`; título da aba por tela
+- `src/services/metrics.ts` (`track`, `buildMetricPayload`, `metricsEnabled`) com 9 testes (sem PII, beacon, fallback, erros engolidos, flag); eventos ligados no funil; contrato em FLOW.md e README
+- axe antes: 1 violação séria (contraste do rodapé da boas-vindas) e moderadas `landmark-one-main`, `region`, `heading-order`; depois: nenhuma violação em 10 telas/estados x 2 projetos
+- Correções: landmarks e skip link, ordem dos títulos, contraste, anel de foco ≥ 3:1, movimento reduzido, foco na confirmação do `#/sair`, dica do botão de envio por `aria-describedby`
+- Decisões: `ts` truncado ao minuto (menos identificável); evento `temporary` além dos pedidos (interrupção sem data); `triage_question` conta cada número de pergunta uma vez por visita; skip link foca o `<main>` em vez de seguir `#conteudo` (a rota é por hash); e2e de teclado só no Chromium (WebKit não passa por botões com Tab); no WebKit o e2e de métricas valida o fallback `fetch` (o Playwright não expõe o corpo do beacon); `og-image.png` mantida em cores reais (570 KB) porque a quantização a 256 cores estragava a foto
+- Capturas conferidas: boas-vindas (desktop), pergunta (celular), skip link e foco de teclado (desktop)
+- Lint, 119 testes unitários, build, `check:nginx` e 58 testes e2e (56 passam, 2 pulados no WebKit; 29 capturas no desktop e 27 no celular) sem erros

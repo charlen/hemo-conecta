@@ -42,9 +42,9 @@ export function ScreeningInterruption({ evaluation, onReview, onRestart }: Scree
         >
           {temporary ? 'Pausa temporária' : 'Outra forma de ajudar'}
         </span>
-        <h3 ref={headingRef} tabIndex={-1} className="text-2xl md:text-3xl font-bold text-slate-900 leading-snug focus:outline-none">
+        <h2 ref={headingRef} tabIndex={-1} className="text-2xl md:text-3xl font-bold text-slate-900 leading-snug focus:outline-none">
           {temporary ? 'Sua doação só precisa esperar um pouco' : 'Sua vontade de ajudar já faz diferença'}
-        </h3>
+        </h2>
         <p className="text-xl text-slate-800 leading-relaxed" data-testid="reason">
           {evaluation.reason}
         </p>
@@ -54,9 +54,9 @@ export function ScreeningInterruption({ evaluation, onReview, onRestart }: Scree
         )}
 
         <section aria-labelledby="help-title" className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-6 space-y-5">
-          <h4 id="help-title" className="text-xl md:text-2xl font-bold text-slate-900">
+          <h3 id="help-title" className="text-xl md:text-2xl font-bold text-slate-900">
             {temporary ? 'Enquanto isso, você pode ajudar' : 'Você pode ajudar de outro jeito'}
-          </h4>
+          </h3>
           <p className="text-xl text-slate-700 leading-relaxed" data-testid="invitation">
             {invitation}
           </p>

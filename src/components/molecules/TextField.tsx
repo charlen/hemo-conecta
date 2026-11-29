@@ -23,7 +23,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`w-full p-4 text-xl rounded-2xl border-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 ${
+        className={`w-full p-4 text-xl rounded-2xl border-2 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2 ${
           error ? 'border-[#b91c1c] bg-red-50' : 'border-slate-300 bg-white'
         } ${className}`}
         {...props}

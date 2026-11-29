@@ -17,7 +17,7 @@ Ver `PRINCIPLES.md` para modo de trabalho, qualidade e governança.
 ```
 src/
   components/
-    atoms/        Button, Container, OptionButton (opção com check e aria-pressed: `regular` na triagem, `compact` em grade)
+    atoms/        Button, Container, SkipLink ("Pular para o conteúdo" → foca `<main id="conteudo">`, Titan #811), OptionButton (opção com check e aria-pressed: `regular` na triagem, `compact` em grade)
     molecules/    BloodTypeField (tipo sanguíneo opcional, Titan #815), ButtonRow, ShareLinks (wa.me), TextField (rótulo + erro inline), DataUseNotice ("Como usamos seus dados")
     organisms/    ScreeningQuestion, ScreeningInterruption, RegistrationSuccess
     templates/    HeroPageTemplate, StepTemplate (step/total opcionais: sem contador/barra fora da jornada)
@@ -31,20 +31,26 @@ src/
       dates.ts       datas ISO puras, latestDate e formatação pt-BR
       *.test.ts      testes vitest de cada regra e limite
   hooks/         useFlow, useHashRoute (rota por hash, OPT_OUT_HASH = '#/sair')
-  services/      donorApi.ts: buildDonorPayload, registerDonor, optOut, CONSENT_TEXT(_VERSION), mapeamento de erros + testes
+  services/      metrics.ts: track(event, step?) contador de funil sem PII (Titan #817) + testes; donorApi.ts: buildDonorPayload, registerDonor, optOut, CONSENT_TEXT(_VERSION), mapeamento de erros + testes
   utils/         share.ts (links wa.me e mensagens de convite) + testes
   pages/         WelcomePage, ScreeningPage, ResultPage (cadastro + envio + sucesso), OptOutPage (#/sair)
-  vite-env.d.ts  tipos de import.meta.env (VITE_API_BASE)
+  vite-env.d.ts  tipos de import.meta.env (VITE_API_BASE, VITE_METRICS_ENABLED)
   styles/        tokens.css
   index.css      Tailwind entry
   App.tsx
   main.tsx
 nginx/
   default.conf     template nginx (envsubst na subida): index.html/fallback SPA no-cache, /assets/ imutável, proxy /api/ → ${HEMO_API_UPSTREAM} no-store (porta 80)
+public/          hero.jpeg, og-image.png (1200x630), favicon.svg, apple-touch-icon.png, robots.txt, sitemap.xml
+docs/
+  acessibilidade-wcag22.md  checklist WCAG 2.2 AA com status por item (Titan #811)
 scripts/
+  og/              og-image.html + generate.mjs: regera og-image.png e apple-touch-icon.png (Playwright em Docker)
   check-nginx-headers.sh  builda a imagem, sobe contêineres descartáveis (upstream de teste) e confere Cache-Control e o proxy /api/
 e2e/
   triagem.spec.ts  Playwright (desktop 1440x900 e iPhone 13)
+  acessibilidade.spec.ts  axe-core (WCAG 2.2 AA) nas telas-chave, teclado, skip link, movimento reduzido
+  seo-metricas.spec.ts    meta tags/OG/JSON-LD, robots/sitemap e funil de métricas sem PII
   shots/           capturas geradas (ignoradas no git): <desktop|mobile>/NN-nome.png + NN-nome.png.title
 ```
 
@@ -79,6 +85,9 @@ e2e/
 - Estados visuais precisam ser inequívocos: opção selecionada com borda 3px `#2563eb`, fundo `#dbeafe`, negrito e check; botões desabilitados cinza com `cursor-not-allowed`
 - Progresso da triagem: "Pergunta N" sem total e barra via `screeningProgress` (ver FLOW.md)
 - Telas de interrupção convidam a ajudar de outro jeito (WhatsApp); nunca repetir a resposta sensível
+- **Métricas (Titan #817)**: só por `track()` de `src/services/metrics.ts`; o corpo é exatamente `{event, step?, ts}`. Nunca enviar dados pessoais, respostas da triagem, ids ou cookies; nunca adicionar rastreador de terceiros. Novo evento → `METRIC_EVENTS` + tabela em FLOW.md ("Métricas de conversão")
+- **SEO (Titan #817)**: meta tags em `index.html`; mudou o texto da imagem de compartilhamento? Rode `scripts/og/generate.mjs` e faça commit do PNG
+- **Acessibilidade (Titan #811)**: páginas usam `HeroPageTemplate` (ou `SkipLink` + `<main id={MAIN_CONTENT_ID}>`); um `h1` por tela e títulos sem pular nível (pergunta = `h2`); foco visível com `focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2` (nunca `ring-blue-300`); animação só com `motion-safe:`; erros `role="alert"`, sucesso `role="status"` + foco no título. O axe no e2e falha com violação séria/crítica; atualize `docs/acessibilidade-wcag22.md` ao mudar uma tela
 - Capturas e2e usam `animations: 'disabled'` para registrar o estado final (sem transições pela metade)
 
 ## Governança de artefatos
@@ -87,5 +96,5 @@ e2e/
 - `CHANGELOG.md` deve registrar alterações em [Unreleased] e versões concluídas
 - `AI_USAGE.md` deve registrar: o que foi pedido, como foi pedido e o que foi entregue
 - Código em inglês, textos de UI em português
-- Validação obrigatória: `npm run lint`, `npm test`, `npm run build` e `npm run e2e:shots` sem erros
+- Validação obrigatória: `npm run lint`, `npm test`, `npm run build`, `npm run check:nginx` e `npm run e2e:shots` sem erros (inclui o axe)
 

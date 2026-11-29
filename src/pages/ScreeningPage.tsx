@@ -5,6 +5,7 @@ import { Button } from '../components/atoms/Button'
 import { ButtonRow } from '../components/molecules/ButtonRow'
 import { ScreeningQuestion } from '../components/organisms/ScreeningQuestion'
 import { ScreeningInterruption } from '../components/organisms/ScreeningInterruption'
+import { track } from '../services/metrics'
 import {
   applicableQuestions,
   evaluateAnswer,
@@ -57,6 +58,14 @@ export function ScreeningPage() {
   const position = applicableQuestions(answers).findIndex((q) => q.id === currentId) + 1
   const stepProgress = screeningProgress(currentId)
 
+  // Funnel (Titan #817): count each question number once per visit to the screening.
+  const reached = useRef(new Set<number>())
+  useEffect(() => {
+    if (reached.current.has(position)) return
+    reached.current.add(position)
+    track('triage_question', position)
+  }, [position])
+
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false
@@ -91,6 +100,7 @@ export function ScreeningPage() {
     // Deferrals (a date to wait for) do not stop the journey: they are collected and shown
     // on the registration form. Only under 16, under 50 kg and permanent outcomes interrupt (Titan #936).
     if (interrupts(evaluation.outcome)) {
+      track(evaluation.outcome === 'permanent' ? 'permanent' : 'temporary')
       setInterruption(evaluation)
       return
     }
@@ -100,6 +110,7 @@ export function ScreeningPage() {
       return
     }
     const result = evaluateScreening(updated, today)
+    if (result.deferrals.length > 0) track('deferred')
     updateTriagem({
       answers: updated,
       notices: result.notices,

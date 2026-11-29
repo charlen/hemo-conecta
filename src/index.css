@@ -3,3 +3,17 @@
 :root {
   color-scheme: light;
 }
+/*
+ * Reduced motion (WCAG 2.3.3, Titan #811): people who ask the system for less motion get no
+ * pulse, no animated progress bar and instant hover/press transitions.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

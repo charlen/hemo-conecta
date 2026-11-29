@@ -41,7 +41,7 @@ export const BloodTypeField = forwardRef<HTMLDivElement, BloodTypeFieldProps>(fu
         aria-labelledby="blood-type-title"
         aria-describedby={describedBy}
         data-testid="blood-type"
-        className={`grid grid-cols-4 gap-2 sm:gap-3 rounded-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 ${
+        className={`grid grid-cols-4 gap-2 sm:gap-3 rounded-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-[#1d4ed8] focus-visible:ring-offset-2 ${
           error ? 'p-2 sm:p-3 border-2 border-[#b91c1c] bg-red-50' : ''
         }`}
       >
