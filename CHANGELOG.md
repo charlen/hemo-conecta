@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added (golive na AWS, Titan GOL)
+- `.github/workflows/deploy.yml`: a cada push na `main`, `npm ci` + lint + testes + build e publicação no S3 da zoryuz atrás do CloudFront (zoryuz-iac, módulo `spa_site`), com credenciais por OIDC (role que só aceita a `main` deste repo). `assets/` com cache de 1 ano (imutável), `index.html` com `no-cache` e invalidação só do `index.html`. Variáveis do repo: `AWS_DEPLOY_ROLE_ARN`, `AWS_S3_BUCKET`, `AWS_CLOUDFRONT_DISTRIBUTION_ID`. Enquanto o DNS aponta para o túnel, o container no titan segue servindo o domínio; a virada é no zoryuz-iac (`dns_target`).
+
 ### Added
 - Heurísticas de Nielsen (Titan #948): auditoria das 10 heurísticas em `docs/heuristicas-nielsen.md` (onde, como, status, lacunas) e melhorias: resumo "Suas respostas da triagem" com "Alterar" (volta direto ao cadastro, reavalia a triagem), posição e dados lembrados (Voltar do cadastro abre a última pergunta), "Recomeçar" com confirmação (`ConfirmDialog` sobre `<dialog>`), atalhos 1–9/Enter com dica e `aria-keyshortcuts`, "Por que perguntamos isso?" com fonte em cada pergunta, página `#/ajuda` (dúvidas frequentes), máscaras de telefone e CEP com checagem no aparelho, números só com dígitos, aviso ao fechar a aba com dados digitados, mensagens de erro com o que aconteceu + como corrigir, `aria-busy` no `#/sair`
 - Modo apresentação (Titan #948): `#/apresentacao?t=<token>` verificado em `GET /api/v1/apresentacao/verificar` (204/401), sessão `{exp}` em `sessionStorage` (12 h), botões "Tour das heurísticas" e "Sair do modo apresentação", envio do cadastro e do `#/sair` simulado, métricas desligadas; tour sem dependências (diálogo modal, foco preso, Esc, ←/→, destaque, índice, 28 passos cobrindo as 10 heurísticas)
