@@ -26,6 +26,19 @@ TypeScript strict, TailwindCSS 4, tokens via `@theme`
 docker compose up -d
 ```
 
+## Pular o deploy: `[skip deploy]`
+
+O `.github/workflows/deploy.yml` (S3 + CloudFront, a cada push na `main`) começa por um gate com a
+mesma regra do titan-pipelines (`internal/domain/skipdeploy`): com `[skip deploy]` na mensagem do
+commit da ponta do push (num merge, a mensagem do commit de merge), o build e a publicação são
+pulados só se **todos** os arquivos do push (`git diff --no-renames --name-status before after`)
+casarem com `*.md`, `**/*.md`, `.gitbook/**`, `LICENSE` ou `docs/**/*.{png,jpg,jpeg,gif,svg,webp}`.
+Na dúvida o deploy roda: branch novo (before zerado), force-push, erro do git ou diff vazio. O
+motivo e os arquivos aparecem no resumo do run (Summary).
+
+Neste repositório use `[skip deploy]`. `[skip ci]`/`[ci skip]` fazem o próprio GitHub nem iniciar o
+workflow, sem passar pelo gate (nada é verificado).
+
 ## Backend (envio do cadastro)
 Em produção (S3 + CloudFront) o cadastro vai para `https://titan.zoryuz.com/public/hemo-conecta/api/v1/donors`: a rota pública do gateway
 (titan-api, sem login) encaminha para o `hemo-conecta-backend` na OCI. O build do `deploy.yml` define `VITE_API_BASE`.

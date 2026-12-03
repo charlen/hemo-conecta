@@ -22,17 +22,141 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Gate do [skip deploy]: mesma regra de titan-pipelines/internal/domain/skipdeploy.
+      # Pula só com marcador ([skip deploy], [skip ci] ou [ci skip], sem diferenciar caixa) na
+      # mensagem do head commit E todos os arquivos do push dentro da allowlist. Na dúvida
+      # (before zerado, force-push, before fora do histórico, erro do git, diff vazio) o deploy roda.
+      # Use [skip deploy]: com [skip ci] o GitHub nem inicia o workflow (sem gate).
+      - name: Gate [skip deploy]
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          FORCED: ${{ github.event.forced }}
+        run: |
+          python3 - <<'PY'
+          import fnmatch, os, re, subprocess
+
+          DEFAULT_PATTERNS = [
+              "*.md", "**/*.md", ".gitbook/**", "LICENSE",
+              "docs/**/*.png", "docs/**/*.jpg", "docs/**/*.jpeg",
+              "docs/**/*.gif", "docs/**/*.svg", "docs/**/*.webp",
+          ]
+
+          def has_ext(base):
+              i = base.rfind(".")
+              return 0 < i < len(base) - 1
+
+          def match_segs(p, f):
+              while p:
+                  if p[0] == "**":
+                      if len(p) == 1:
+                          return len(f) > 0
+                      return any(match_segs(p[1:], f[i:]) for i in range(len(f)))
+                  if not f or not fnmatch.fnmatchcase(f[0], p[0]):
+                      return False
+                  p, f = p[1:], f[1:]
+              return not f
+
+          def match(pattern, file):
+              if not pattern or not file or file.startswith("/"):
+                  return False
+              fsegs = file.split("/")
+              if any(s in ("", ".", "..") for s in fsegs):
+                  return False
+              psegs = pattern.split("/")
+              if not has_ext(fsegs[-1]) and any(c in psegs[-1] for c in "*?["):
+                  return False
+              return match_segs(psegs, fsegs)
+
+          def git_ok(*args):
+              return subprocess.run(["git", *args], capture_output=True).returncode == 0
+
+          def changed_files(before, after):
+              if os.environ.get("EVENT_NAME") != "push":
+                  raise RuntimeError("evento não é push")
+              if not before or set(before) == {"0"}:
+                  raise RuntimeError("before zerado (branch novo)")
+              if os.environ.get("FORCED") == "true":
+                  raise RuntimeError("force-push")
+              for c in (before, after):
+                  if not git_ok("cat-file", "-e", c + "^{commit}"):
+                      raise RuntimeError("commit %s fora do clone" % c[:7])
+              if not git_ok("merge-base", "--is-ancestor", before, after):
+                  raise RuntimeError("before não é ancestral de after")
+              out = subprocess.run(["git", "diff", "--no-renames", "--name-status", "-z", before, after],
+                                   capture_output=True, check=True).stdout.decode()
+              parts, files, i = out.split("\0"), [], 0
+              while i < len(parts):
+                  st = parts[i]
+                  if not st:
+                      i += 1
+                      continue
+                  n = 2 if st[0] in "RC" else 1
+                  if i + n >= len(parts) or any(not parts[i + k] for k in range(1, n + 1)):
+                      raise RuntimeError("saída do git diff inválida")
+                  for k in range(1, n + 1):
+                      if parts[i + k] not in files:
+                          files.append(parts[i + k])
+                  i += n + 1
+              return files
+
+          message = os.environ.get("MESSAGE", "")
+          files, outside = [], []
+          if not re.search(r"\[(skip deploy|skip ci|ci skip)\]", message, re.I):
+              skip, reason = False, "sem marcador no commit: deploy normal"
+          else:
+              try:
+                  files = changed_files(os.environ.get("BEFORE", ""), os.environ.get("AFTER", ""))
+                  err = None
+              except Exception as e:
+                  err = e
+              if err is not None:
+                  skip, reason = False, "skip recusado: não foi possível calcular os arquivos alterados (%s)" % err
+              elif not files:
+                  skip, reason = False, "skip recusado: nenhum arquivo alterado no intervalo do push"
+              else:
+                  outside = [f for f in files if not any(match(p, f) for p in DEFAULT_PATTERNS)]
+                  if outside:
+                      skip = False
+                      reason = "skip recusado: " + outside[0] + (" (+%d)" % (len(outside) - 1) if len(outside) > 1 else "")
+                  else:
+                      skip = True
+                      reason = "deploy pulado: marcador no commit e %d arquivo(s) dentro da lista permitida" % len(files)
+
+          print(reason)
+          for f in files:
+              print("  " + ("fora: " if f in outside else "") + f)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+              fh.write("skip=%s\n" % ("true" if skip else "false"))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("### Gate [skip deploy]\n\n**%s**\n\n" % reason)
+              if files:
+                  fh.write("Arquivos do push:\n\n")
+                  for f in files:
+                      fh.write("- `%s`%s\n" % (f, " (fora da lista)" if f in outside else ""))
+          PY
 
       - uses: actions/setup-node@v4
+        if: steps.gate.outputs.skip != 'true'
         with:
           node-version: '20'
           cache: npm
 
       - run: npm ci
+        if: steps.gate.outputs.skip != 'true'
       - run: npm run lint
+        if: steps.gate.outputs.skip != 'true'
       - run: npm test
+        if: steps.gate.outputs.skip != 'true'
 
       - name: Build
+        if: steps.gate.outputs.skip != 'true'
         run: npm run build
         env:
           # A landing em S3 + CloudFront não tem proxy /api/: as chamadas vão à rota pública do gateway
@@ -40,6 +164,7 @@ jobs:
           VITE_API_BASE: https://titan.zoryuz.com/public/hemo-conecta
 
       - name: Credenciais AWS (OIDC)
+        if: steps.gate.outputs.skip != 'true'
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
@@ -48,6 +173,7 @@ jobs:
       # assets/ tem hash no nome: cache de um ano. Arquivos antigos ficam no bucket para quem ainda
       # está com o index.html anterior aberto. index.html sempre revalida, então o deploy aparece na hora.
       - name: Publicar no S3
+        if: steps.gate.outputs.skip != 'true'
         env:
           BUCKET: ${{ vars.AWS_S3_BUCKET }}
         run: |
@@ -58,4 +184,5 @@ jobs:
           aws s3 cp dist/index.html "s3://$BUCKET/index.html" --cache-control "no-cache"
 
       - name: Invalidar o index.html no CloudFront
+        if: steps.gate.outputs.skip != 'true'
         run: aws cloudfront create-invalidation --distribution-id "${{ vars.AWS_CLOUDFRONT_DISTRIBUTION_ID }}" --paths "/index.html"
