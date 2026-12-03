@@ -2,6 +2,14 @@
 
 Este documento registra o histórico de instruções naturais recebidas, interpretações técnicas e entregas realizadas pelo agente de IA durante a evolução do projeto hemo-conecta.
 
+## Ferramenta e revisão humana
+
+- **Ferramenta:** Claude Code, agente de programação da Anthropic.
+- **Origem dos pedidos:** tarefas do quadro Titan, escritas em linguagem natural; cada fase abaixo cita as tarefas
+  quando os commits as referenciam.
+- **Revisão humana:** feita pelo integrante que pediu a tarefa. A tarefa só é aprovada no quadro depois dessa revisão,
+  os testes obrigatórios precisam passar antes do commit e as telas são conferidas por prints.
+
 ## Fase 1 - Definição de fluxo de triagem e árvore de decisão
 
 **O que foi pedido**
@@ -183,3 +191,37 @@ Instrução única com a lista de heurísticas, exemplos de melhorias por heurí
 - Modo apresentação em `src/presentation/` (token nunca guardado, sai da URL; envio e métricas bloqueados) e tour de 28 passos: H1 3, H2 3, H3 3, H4 3, H5 4, H6 2, H7 2, H8 2, H9 3, H10 3
 - Decisões: "Voltar" do cadastro guarda os dados em vez de pedir confirmação (nada se perde); confirmação só para Recomeçar e fechar a aba; `exp` = 12 h porque o backend responde 204 sem corpo; tour sobre `<dialog>` nativo (página inerte sem `inert` manual) com laço de Tab; passos ordenados pela jornada (o índice agrupa por heurística); o alvo de atalhos cai nas opções no celular (`fallbackTarget`); axe passa a bloquear violações moderadas; e2e de 422 usam valores que passam na checagem do aparelho
 - Capturas conferidas: atalhos (desktop), Recomeçar (desktop), resumo (celular), tour com resumo (desktop) e atalhos (celular) — corrigidos: botões flutuantes apareciam por cima do destaque (agora somem durante o tour) e o cartão do tour no celular abria rolado até o fim (agora volta ao título, com navegação fixa no rodapé)
+
+---
+
+## Fase 11 - Deploy em S3 + CloudFront (golive na AWS)
+
+**O que foi pedido**
+Publicar a landing na AWS, em S3 atrás do CloudFront, a cada push na `main` (golive, "Titan GOL" no CHANGELOG).
+
+**Como foi pedido**
+Registro no commit `ae12ce7` (30/11/2026, PR #9) e no CHANGELOG.
+
+**O que foi entregue**
+- `.github/workflows/deploy.yml`: `npm ci` + lint + testes + build e publicação no S3 atrás do CloudFront (zoryuz-iac,
+  módulo `spa_site`), com credenciais por OIDC (role que só aceita a `main` deste repo)
+- `assets/` com cache de 1 ano (imutável), `index.html` com `no-cache` e invalidação só do `index.html`; variáveis do
+  repo `AWS_DEPLOY_ROLE_ARN`, `AWS_S3_BUCKET`, `AWS_CLOUDFRONT_DISTRIBUTION_ID`
+- Enquanto o DNS apontava para o túnel, o container no titan seguia servindo o domínio; a virada fica no zoryuz-iac
+  (`dns_target`)
+
+---
+
+## Fase 12 - Landing chama o backend pela rota pública do gateway
+
+**O que foi pedido**
+Corrigir o cadastro de doadores, quebrado desde a ida para S3 + CloudFront: sem o proxy `/api/` do nginx, as chamadas
+`/api/v1/...` caíam no S3 e voltavam 403 em HTML, e nenhum doador era cadastrado.
+
+**Como foi pedido**
+Registro no commit `ed99b74` (02/12/2026, PR #10) e no CHANGELOG.
+
+**O que foi entregue**
+- O build do `deploy.yml` define `VITE_API_BASE=https://titan.zoryuz.com/public/hemo-conecta`, a rota pública do
+  gateway (titan-api `04f8b98`) para o `hemo-conecta-backend` na OCI
+- README, FLOW e AGENTS descrevem o novo caminho; o proxy nginx fica só para a imagem em contêiner; CHANGELOG atualizado
