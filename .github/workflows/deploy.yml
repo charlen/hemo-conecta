@@ -34,6 +34,10 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # A landing em S3 + CloudFront não tem proxy /api/: as chamadas vão à rota pública do gateway
+          # (titan-api, auth false), que encaminha para o hemo-conecta-backend na OCI.
+          VITE_API_BASE: https://titan.zoryuz.com/public/hemo-conecta
 
       - name: Credenciais AWS (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
