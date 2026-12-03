@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Cadastro de doadores na landing em S3 + CloudFront (quebrado desde 30/11: `/api/v1/...` caía no S3 e voltava 403 em HTML). O build do `deploy.yml` define `VITE_API_BASE=https://titan.zoryuz.com/public/hemo-conecta`, a rota pública do gateway (titan-api `04f8b98`) para o `hemo-conecta-backend` na OCI. README, FLOW e AGENTS descrevem o novo caminho; o proxy nginx fica só para a imagem em contêiner
+
 ### Added (golive na AWS, Titan GOL)
 - `.github/workflows/deploy.yml`: a cada push na `main`, `npm ci` + lint + testes + build e publicação no S3 da zoryuz atrás do CloudFront (zoryuz-iac, módulo `spa_site`), com credenciais por OIDC (role que só aceita a `main` deste repo). `assets/` com cache de 1 ano (imutável), `index.html` com `no-cache` e invalidação só do `index.html`. Variáveis do repo: `AWS_DEPLOY_ROLE_ARN`, `AWS_S3_BUCKET`, `AWS_CLOUDFRONT_DISTRIBUTION_ID`. Enquanto o DNS aponta para o túnel, o container no titan segue servindo o domínio; a virada é no zoryuz-iac (`dns_target`).
 

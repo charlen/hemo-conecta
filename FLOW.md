@@ -95,7 +95,7 @@ Elegíveis e adiados chegam ao cadastro (avisos não bloqueantes aparecem acima 
 - "Confirmar cadastro" fica desabilitado até nome, local, telefone e autorização; durante o envio mostra "Enviando cadastro…" e não aceita um segundo clique
 
 ### Envio do cadastro (Titan #857)
-`POST /api/v1/donors` (relativo; `VITE_API_BASE` só em desenvolvimento). Exemplo com dados fictícios:
+`POST ${VITE_API_BASE}/api/v1/donors` (produção: `https://titan.zoryuz.com/public/hemo-conecta`; vazio = relativo). Exemplo com dados fictícios:
 
 ```json
 {
@@ -135,6 +135,8 @@ Elegíveis e adiados chegam ao cadastro (avisos não bloqueantes aparecem acima 
 Rota por hash, sem dependência nova. Telefone com DDD → `POST /api/v1/donors/opt-out`. Com `2xx` mostra sempre a mesma confirmação neutra ("Se este número estiver cadastrado, o hemocentro não vai mais enviar mensagens para ele pelo WhatsApp."), que não revela se o número existe; `429`, `5xx` e rede pedem para tentar de novo (a revogação não pode se perder em silêncio). Link no "Como usamos seus dados" (nova aba) e na tela de sucesso.
 
 ### Backend e proxy
+- **Produção (S3 + CloudFront, desde 01/12)**: não há nginx. O build define `VITE_API_BASE=https://titan.zoryuz.com/public/hemo-conecta` e as chamadas vão à rota pública `/public/hemo-conecta` do gateway (titan-api na OCI, `auth: false`, `strip_prefix`), que encaminha para o `hemo-conecta-backend`. O gateway apaga `Authorization` e `X-Titan-*` do cliente (as rotas `/api/v1/admin/*` dão 401) e aplica o próprio CORS (`*.zoryuz.com`); o `ALLOWED_ORIGINS` do backend continua exigindo `https://hemo-conecta.zoryuz.com`
+- **Imagem em contêiner (legado/local)**: o que segue abaixo
 - O backend (`hemo-conecta-backend`, `http://192.168.0.15:8052`) é **privado** (só LAN). O navegador fala só com a origem da landing: o nginx da imagem encaminha `/api/` para `HEMO_API_UPSTREAM` (padrão `http://192.168.0.15:8052`, definido ao subir o contêiner; `scheme://host:porta`, sem caminho)
 - Encaminha `Host`, `X-Forwarded-For` e `CF-Connecting-IP` (o do Cloudflare; sem ele, o IP de quem chegou ao nginx, para o rate limit por IP do backend), repassa `Origin` sem mexer, `Cache-Control: no-store` em toda resposta de `/api/` (inclusive 502), corpo até 16 KB, timeouts 5 s (conexão) e 15 s (envio/leitura)
 - **`ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing**: o backend recusa (403) POST com `Origin` fora da lista, mesmo vindo pelo proxy. Hoje: `https://hemo-conecta.zoryuz.com,http://192.168.0.15:8051`. Um novo domínio exige atualizar essa variável no backend
@@ -145,7 +147,7 @@ Contador de funil **sem rastreador de terceiros, sem cookies, sem ids e sem dado
 
 **Contrato para o backend** (o endpoint ainda **não existe**; o cliente ignora 404, 5xx e falhas de rede):
 
-`POST /api/v1/metrics/events` (mesma origem, pelo proxy `/api/`), `Content-Type: application/json`, corpo:
+`POST ${VITE_API_BASE}/api/v1/metrics/events` (gateway em produção; proxy `/api/` no contêiner), `Content-Type: application/json`, corpo:
 
 ```json
 { "event": "triage_question", "step": 3, "ts": "2026-12-01T13:07:00.000Z" }
@@ -205,7 +207,7 @@ Auditoria completa em `docs/heuristicas-nielsen.md`. O que mudou no fluxo:
 
 ## Modo apresentação (Titan #948)
 Tour das heurísticas para a disciplina de usabilidade. **O público nunca vê nada disso sem um token válido.**
-- Entrada: `#/apresentacao?t=<token>` → `GET /api/v1/apresentacao/verificar?t=<token>` (mesma origem pelo proxy `/api/`, `credentials: omit`, `no-store`). `204` = válido; `401`/`403` = "Link de apresentação inválido ou expirado"; outra resposta/rede = "Não conseguimos verificar o link agora" com "Tentar de novo"
+- Entrada: `#/apresentacao?t=<token>` → `GET ${VITE_API_BASE}/api/v1/apresentacao/verificar?t=<token>` (gateway em produção, proxy `/api/` no contêiner; `credentials: omit`, `no-store`). `204` = válido; `401`/`403` = "Link de apresentação inválido ou expirado"; outra resposta/rede = "Não conseguimos verificar o link agora" com "Tentar de novo"
 - Válido: `sessionStorage['hemo-conecta:apresentacao'] = {"exp": <epoch ms>}` (só nesta aba; 12 h a partir de agora, o backend ainda não informa a expiração), o **token não é guardado** e sai da URL e do histórico (`location.replace('#/')`). Sessão vencida desliga sozinha
 - Ativo: botões flutuantes "Tour das heurísticas" e "Sair do modo apresentação"; **o cadastro e o `#/sair` só simulam o envio** (nenhuma chamada a `/api/v1/donors`) e **as métricas não são enviadas**
 - Tour (`src/presentation/`): `tourSteps.ts` (28 passos em dados: `{id, heuristic, title, screen, how, target, fallbackTarget?, ux, technical}`), `tourScreens.ts` (leva o app à tela do passo com respostas fictícias: mulher, 34 anos, doou há 30 dias, tatuagem há 3 meses; contato "Maria Exemplo"), `HeuristicsTour.tsx` (motor sem dependência: `<dialog>` modal, Tab preso no cartão, Esc fecha, ←/→ navegam, destaque em `[data-tour="<id>"]`, rolagem até o alvo, cartão em folha inferior no celular, sem animação com movimento reduzido), índice das 10 heurísticas e "Passo N de 28"

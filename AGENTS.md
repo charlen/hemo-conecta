@@ -81,7 +81,7 @@ e2e/
 - **Perguntas sim/não**: opções descritivas ("Sim, já doei" / "Não, nunca doei"); "Sim" nunca pode ser a resposta ruim por causa de uma negação na pergunta (Titan #937)
 - Avisos não bloqueantes (ex.: 16–17 anos) aparecem na pergunta e no `ResultPage`
 - **Coleta de dados para elegíveis e adiados**: Nome completo, CEP/Bairro/Cidade, Telefone com DDD, tipo sanguíneo opcional (`blood_type` só com um dos 8 tipos; "Não sei" omite o campo, Titan #815), autorização de contato pelo WhatsApp obrigatória e desmarcada (Titan #816) e honeypot `website`
-- **Envio (Titan #857)**: só por `src/services/donorApi.ts`, URL relativa `/api/v1/...` (proxy nginx; backend privado). O payload segue exatamente o contrato do backend (campos desconhecidos dão 400): nunca enviar `permanentCondition`, peso ou datas brutas. Mudou o texto de consentimento ou "Como usamos seus dados"? Nova `CONSENT_TEXT_VERSION`
+- **Envio (Titan #857)**: só por `src/services/donorApi.ts`, `${API_BASE}/api/v1/...`: em produção `VITE_API_BASE=https://titan.zoryuz.com/public/hemo-conecta` (rota pública do gateway, definida no `deploy.yml`); vazio = relativo, pelo proxy nginx da imagem em contêiner. O payload segue exatamente o contrato do backend (campos desconhecidos dão 400): nunca enviar `permanentCondition`, peso ou datas brutas. Mudou o texto de consentimento ou "Como usamos seus dados"? Nova `CONSENT_TEXT_VERSION`
 - Erros da API: 422 inline por campo, 429 e falhas de rede/5xx com mensagem amigável (`MESSAGES`); nunca `alert()`
 - `ALLOWED_ORIGINS` do backend precisa conter a origem pública da landing (hoje `https://hemo-conecta.zoryuz.com` e `http://192.168.0.15:8051`)
 - e2e nunca chamam o backend real: `page.route('**/api/v1/donors', ...)`
